@@ -1,0 +1,378 @@
+/* ============================================================
+ * 语雀风格设计 Token
+ * 设计原则：白底、克制的灰阶、单一主蓝、专注阅读
+ * 参考：yuque.com 知识库的视觉语言
+ * ============================================================ */
+
+:root,
+[data-theme="light"] {
+  /* ---------- 背景层级 ---------- */
+  --yq-bg-page: #ffffff;          /* 全局背景 */
+  --yq-bg-canvas: #fafbfc;        /* 内容画布（轻微灰，与 page 区分） */
+  --yq-bg-surface: #ffffff;       /* 卡片/面板表面 */
+  --yq-bg-hover: #f5f6f7;         /* 悬浮态背景 */
+  --yq-bg-active: #eef0f2;        /* 选中/激活背景 */
+  --yq-bg-muted: #f7f8fa;         /* 次要区块背景（如代码块） */
+
+  /* ---------- 文字层级 ---------- */
+  --yq-text-title: #1f2329;       /* 标题（主标题、大字号） */
+  --yq-text-primary: #262a30;     /* 正文主文字 */
+  --yq-text-secondary: #4e5969;   /* 次要文字（描述、说明） */
+  --yq-text-tertiary: #86909c;    /* 三级文字（时间、计数） */
+  --yq-text-disabled: #c5cad1;    /* 禁用文字 */
+  --yq-text-link: #1677ff;        /* 链接文字 */
+  --yq-text-on-brand: #ffffff;    /* 品牌色背景上的文字 */
+
+  /* ---------- 品牌主色（克制） ---------- */
+  --yq-brand: #1677ff;            /* 主蓝 */
+  --yq-brand-hover: #4096ff;      /* 主蓝悬浮 */
+  --yq-brand-active: #0958d9;     /* 主蓝按下 */
+  --yq-brand-bg: #e6f4ff;         /* 主蓝背景（淡） */
+  --yq-brand-border: #91caff;     /* 主蓝边框 */
+
+  /* ---------- 边框 ---------- */
+  --yq-border: #e5e6eb;           /* 默认边框 */
+  --yq-border-light: #f0f1f2;     /* 浅边框（分隔线） */
+  --yq-border-strong: #c9cdd4;    /* 强边框 */
+
+  /* ---------- 状态色 ---------- */
+  --yq-success: #00b42a;
+  --yq-success-bg: #e8ffea;
+  --yq-warning: #ff7d00;
+  --yq-warning-bg: #fff7e8;
+  --yq-danger: #f53f3f;
+  --yq-danger-bg: #ffece8;
+
+  /* ---------- 阴影（克制） ---------- */
+  --yq-shadow-xs: 0 1px 2px rgba(31, 35, 41, 0.04);
+  --yq-shadow-sm: 0 2px 8px rgba(31, 35, 41, 0.06);
+  --yq-shadow-md: 0 4px 16px rgba(31, 35, 41, 0.08);
+  --yq-shadow-lg: 0 8px 24px rgba(31, 35, 41, 0.12);
+
+  /* ---------- 圆角（统一克制） ---------- */
+  --yq-radius-xs: 2px;
+  --yq-radius-sm: 4px;
+  --yq-radius-md: 6px;
+  --yq-radius-lg: 8px;
+  --yq-radius-xl: 12px;
+
+  /* ---------- 间距栅格（4px 基线） ---------- */
+  --yq-space-1: 4px;
+  --yq-space-2: 8px;
+  --yq-space-3: 12px;
+  --yq-space-4: 16px;
+  --yq-space-5: 20px;
+  --yq-space-6: 24px;
+  --yq-space-8: 32px;
+  --yq-space-10: 40px;
+  --yq-space-12: 48px;
+  --yq-space-16: 64px;
+
+  /* ---------- 字体族 ---------- */
+  --yq-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Source Han Sans CN', 'Noto Sans CJK SC',
+    'WenQuanYi Micro Hei', Arial, sans-serif;
+
+  --yq-font-serif:
+    'Source Han Serif CN', 'Source Han Serif SC',
+    'Noto Serif CJK SC', 'Songti SC', 'STSong',
+    'SimSun', Georgia, 'Times New Roman', serif;
+
+  --yq-font-mono:
+    'JetBrains Mono', 'Fira Code', 'SF Mono', Menlo, Consolas,
+    'Liberation Mono', 'DejaVu Sans Mono', monospace;
+
+  /* ---------- 字号（语雀正文偏向 15-16px） ---------- */
+  --yq-fs-xs: 12px;
+  --yq-fs-sm: 13px;
+  --yq-fs-base: 14px;     /* 界面文字 */
+  --yq-fs-md: 15px;
+  --yq-fs-lg: 16px;       /* 正文阅读 */
+  --yq-fs-xl: 18px;
+  --yq-fs-2xl: 20px;
+  --yq-fs-3xl: 24px;
+  --yq-fs-4xl: 28px;      /* 文章主标题 */
+  --yq-fs-5xl: 32px;
+
+  /* ---------- 行高 ---------- */
+  --yq-lh-tight: 1.4;
+  --yq-lh-normal: 1.6;
+  --yq-lh-reading: 1.75;  /* 中文长文阅读，语雀经典值 */
+  --yq-lh-loose: 2;
+
+  /* ---------- 字重 ---------- */
+  --yq-fw-normal: 400;
+  --yq-fw-medium: 500;
+  --yq-fw-semibold: 600;
+  --yq-fw-bold: 700;
+
+  /* ---------- 字间距 ---------- */
+  --yq-tracking-tight: -0.01em;
+  --yq-tracking-normal: 0;
+  --yq-tracking-cn: 0.02em;     /* 中文略加字距更易读 */
+
+  /* ---------- 布局尺寸 ---------- */
+  --yq-header-height: 56px;
+  --yq-sidebar-width: 240px;     /* 左侧目录树宽度 */
+  --yq-toc-width: 220px;          /* 右侧大纲宽度 */
+  --yq-content-max: 760px;        /* 阅读区最大宽度（接近语雀） */
+  --yq-page-max: 1280px;
+
+  /* ---------- 过渡 ---------- */
+  --yq-transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --yq-transition-base: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --yq-transition-slow: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---------- 兼容旧变量（避免一次改炸所有地方） ---------- */
+  --bg-primary: var(--yq-bg-page);
+  --bg-secondary: var(--yq-bg-canvas);
+  --bg-card: var(--yq-bg-surface);
+  --text-primary: var(--yq-text-primary);
+  --text-secondary: var(--yq-text-secondary);
+  --text-tertiary: var(--yq-text-tertiary);
+  --border-color: var(--yq-border);
+  --shadow-sm: var(--yq-shadow-sm);
+  --shadow-md: var(--yq-shadow-md);
+  --primary-color: var(--yq-brand);
+  --primary-light: var(--yq-brand-bg);
+}
+
+/* ---------- 暗色主题 ---------- */
+[data-theme="dark"],
+.dark {
+  --yq-bg-page: #17171a;
+  --yq-bg-canvas: #1d1d20;
+  --yq-bg-surface: #232326;
+  --yq-bg-hover: #2a2a2e;
+  --yq-bg-active: #323237;
+  --yq-bg-muted: #1f1f22;
+
+  --yq-text-title: #f7f8fa;
+  --yq-text-primary: #e5e6eb;
+  --yq-text-secondary: #a9aeb8;
+  --yq-text-tertiary: #6b7280;
+  --yq-text-disabled: #4a4d52;
+  --yq-text-link: #4096ff;
+  --yq-text-on-brand: #ffffff;
+
+  --yq-brand: #4096ff;
+  --yq-brand-hover: #69b1ff;
+  --yq-brand-active: #1677ff;
+  --yq-brand-bg: rgba(22, 119, 255, 0.15);
+  --yq-brand-border: rgba(22, 119, 255, 0.4);
+
+  --yq-border: #303033;
+  --yq-border-light: #26262a;
+  --yq-border-strong: #4a4d52;
+
+  --yq-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --yq-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --yq-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --yq-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  --bg-primary: var(--yq-bg-page);
+  --bg-secondary: var(--yq-bg-canvas);
+  --bg-card: var(--yq-bg-surface);
+  --text-primary: var(--yq-text-primary);
+  --text-secondary: var(--yq-text-secondary);
+  --text-tertiary: var(--yq-text-tertiary);
+  --border-color: var(--yq-border);
+  --shadow-sm: var(--yq-shadow-sm);
+  --shadow-md: var(--yq-shadow-md);
+  --primary-color: var(--yq-brand);
+  --primary-light: var(--yq-brand-bg);
+}
+
+/* ============================================================
+ * 全局基础样式（中文排版优化）
+ * ============================================================ */
+html {
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--yq-font-sans);
+  font-size: var(--yq-fs-base);
+  line-height: var(--yq-lh-normal);
+  color: var(--yq-text-primary);
+  background-color: var(--yq-bg-canvas);
+  letter-spacing: var(--yq-tracking-cn);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 文字选中色 */
+::selection {
+  background: var(--yq-brand-bg);
+  color: var(--yq-text-primary);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--yq-border-strong);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--yq-text-tertiary);
+}
+
+/* ============================================================
+ * 通用工具类
+ * ============================================================ */
+
+/* 阅读区中文排版 */
+.yq-prose {
+  font-size: var(--yq-fs-lg);
+  line-height: var(--yq-lh-reading);
+  color: var(--yq-text-primary);
+  letter-spacing: var(--yq-tracking-cn);
+  word-break: break-word;
+}
+
+.yq-prose h1,
+.yq-prose h2,
+.yq-prose h3,
+.yq-prose h4,
+.yq-prose h5,
+.yq-prose h6 {
+  margin: var(--yq-space-8) 0 var(--yq-space-4);
+  font-weight: var(--yq-fw-semibold);
+  line-height: var(--yq-lh-tight);
+  color: var(--yq-text-title);
+  letter-spacing: -0.01em;
+}
+
+.yq-prose h1 { font-size: var(--yq-fs-4xl); margin-top: 0; }
+.yq-prose h2 {
+  font-size: var(--yq-fs-3xl);
+  padding-bottom: var(--yq-space-2);
+  border-bottom: 1px solid var(--yq-border-light);
+}
+.yq-prose h3 { font-size: var(--yq-fs-xl); }
+.yq-prose h4 { font-size: var(--yq-fs-lg); }
+.yq-prose h5 { font-size: var(--yq-fs-md); }
+.yq-prose h6 { font-size: var(--yq-fs-base); color: var(--yq-text-secondary); }
+
+.yq-prose p {
+  margin: 0 0 var(--yq-space-4);
+}
+
+.yq-prose a {
+  color: var(--yq-text-link);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--yq-transition-fast);
+}
+.yq-prose a:hover {
+  border-bottom-color: var(--yq-text-link);
+}
+
+.yq-prose strong {
+  font-weight: var(--yq-fw-semibold);
+  color: var(--yq-text-title);
+}
+
+.yq-prose code {
+  font-family: var(--yq-font-mono);
+  font-size: 0.9em;
+  padding: 2px 6px;
+  background: var(--yq-bg-muted);
+  border-radius: var(--yq-radius-sm);
+  color: #d63384;
+}
+
+.yq-prose pre {
+  margin: var(--yq-space-4) 0;
+  padding: var(--yq-space-4);
+  background: var(--yq-bg-muted);
+  border-radius: var(--yq-radius-lg);
+  overflow-x: auto;
+  font-size: var(--yq-fs-base);
+  line-height: 1.6;
+}
+.yq-prose pre code {
+  padding: 0;
+  background: transparent;
+  color: var(--yq-text-primary);
+}
+
+.yq-prose blockquote {
+  margin: var(--yq-space-4) 0;
+  padding: var(--yq-space-2) var(--yq-space-4);
+  border-left: 3px solid var(--yq-brand);
+  background: var(--yq-brand-bg);
+  color: var(--yq-text-secondary);
+  border-radius: 0 var(--yq-radius-md) var(--yq-radius-md) 0;
+}
+.yq-prose blockquote p:last-child { margin-bottom: 0; }
+
+.yq-prose ul,
+.yq-prose ol {
+  margin: 0 0 var(--yq-space-4);
+  padding-left: var(--yq-space-6);
+}
+.yq-prose li { margin: var(--yq-space-1) 0; }
+
+.yq-prose img {
+  max-width: 100%;
+  border-radius: var(--yq-radius-md);
+  margin: var(--yq-space-4) 0;
+}
+
+.yq-prose hr {
+  margin: var(--yq-space-8) 0;
+  border: 0;
+  height: 1px;
+  background: var(--yq-border-light);
+}
+
+.yq-prose table {
+  width: 100%;
+  margin: var(--yq-space-4) 0;
+  border-collapse: collapse;
+  font-size: var(--yq-fs-base);
+}
+.yq-prose th,
+.yq-prose td {
+  padding: var(--yq-space-2) var(--yq-space-3);
+  border: 1px solid var(--yq-border);
+  text-align: left;
+}
+.yq-prose th {
+  background: var(--yq-bg-muted);
+  font-weight: var(--yq-fw-semibold);
+}
+
+/* ---------- 通用面板/卡片 ---------- */
+.yq-card {
+  background: var(--yq-bg-surface);
+  border: 1px solid var(--yq-border-light);
+  border-radius: var(--yq-radius-lg);
+  transition: border-color var(--yq-transition-base),
+              box-shadow var(--yq-transition-base);
+}
+.yq-card:hover {
+  border-color: var(--yq-border);
+  box-shadow: var(--yq-shadow-sm);
+}
+
+/* ---------- Element Plus 主色覆盖 ---------- */
+.el-button--primary {
+  --el-button-bg-color: var(--yq-brand);
+  --el-button-border-color: var(--yq-brand);
+  --el-button-hover-bg-color: var(--yq-brand-hover);
+  --el-button-hover-border-color: var(--yq-brand-hover);
+  --el-button-active-bg-color: var(--yq-brand-active);
+  --el-button-active-border-color: var(--yq-brand-active);
+}
