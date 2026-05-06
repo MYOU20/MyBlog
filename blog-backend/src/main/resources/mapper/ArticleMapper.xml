@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.blog.mapper.ArticleMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="ArticleResultMap" type="com.blog.pojo.entity.Article">
+        <id column="id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="summary" property="summary"/>
+        <result column="cover_image" property="coverImage"/>
+        <result column="image_paths" property="imagePaths"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="author_id" property="authorId"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="status" property="status"/>
+        <result column="review_status" property="reviewStatus"/>
+        <result column="review_time" property="reviewTime"/>
+        <result column="reviewer_id" property="reviewerId"/>
+        <result column="review_comment" property="reviewComment"/>
+        <result column="is_top" property="isTop"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!--
+        使用 LambdaQueryWrapper 进行分页查询
+        ${ew.customSqlSegment} 会自动拼接 WHERE 条件（包含 WHERE 关键字）
+    -->
+    <select id="selectArticlePageWithWrapper" resultMap="ArticleResultMap">
+        SELECT *
+        FROM blog_article
+        ${ew.customSqlSegment}
+    </select>
+
+    <!--
+        手动传参的分页查询
+        支持按状态、分类、标签、关键词、日期范围筛选
+    -->
+    <select id="selectArticlePage" resultMap="ArticleResultMap">
+        SELECT DISTINCT a.*
+        FROM blog_article a
+        <if test="tagId != null">
+            LEFT JOIN blog_article_tag at ON a.id = at.article_id AND at.tag_id = #{tagId}
+        </if>
+        <where>
+            <if test="status != null">
+                AND a.status = #{status}
+            </if>
+            <if test="categoryId != null">
+                AND a.category_id = #{categoryId}
+            </if>
+            <if test="tagId != null">
+                AND at.tag_id = #{tagId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (a.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR a.summary LIKE CONCAT('%', #{keyword}, '%')
+                    OR a.content LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND DATE(a.create_time) &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(a.create_time) &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY a.is_top DESC, a.create_time DESC
+    </select>
+
+</mapper>

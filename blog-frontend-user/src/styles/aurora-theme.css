@@ -1,0 +1,58 @@
+/* Aurora 极光主题变量 */
+:root {
+  --aurora-primary: #667eea;
+  --aurora-secondary: #764ba2;
+  --aurora-accent: #f093fb;
+  --aurora-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  --aurora-gradient-soft: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.08) 100%);
+  --aurora-text-primary: #1a1a2e;
+  --aurora-text-secondary: #4a4a6a;
+  --aurora-text-tertiary: #8a8aaa;
+  --aurora-bg: #f8f9ff;
+  --aurora-card-bg: #ffffff;
+  --aurora-border: rgba(102, 126, 234, 0.15);
+  --aurora-shadow: 0 4px 20px rgba(102, 126, 234, 0.12);
+  --aurora-shadow-hover: 0 8px 32px rgba(102, 126, 234, 0.2);
+}
+
+/* 暗色模式下的 Aurora 主题 */
+[data-theme="dark"] {
+  --aurora-primary: #7c8ef0;
+  --aurora-secondary: #9b6bc4;
+  --aurora-accent: #f5a8ff;
+  --aurora-gradient: linear-gradient(135deg, #7c8ef0 0%, #9b6bc4 50%, #f5a8ff 100%);
+  --aurora-gradient-soft: linear-gradient(135deg, rgba(124, 142, 240, 0.15) 0%, rgba(155, 107, 196, 0.12) 100%);
+  --aurora-text-primary: #e8e8f8;
+  --aurora-text-secondary: #b0b0d0;
+  --aurora-text-tertiary: #7070a0;
+  --aurora-bg: #0f0f1e;
+  --aurora-card-bg: #1a1a2e;
+  --aurora-border: rgba(124, 142, 240, 0.2);
+  --aurora-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --aurora-shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* 全局滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(102, 126, 234, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(102, 126, 234, 0.5);
+}
+
+/* 选中文字颜色 */
+::selection {
+  background: rgba(102, 126, 234, 0.2);
+  color: var(--aurora-primary);
+}

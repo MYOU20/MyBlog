@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.blog.mapper.StatisticsMapper">
+    
+    <insert id="incrementPV">
+        INSERT INTO blog_statistics (stat_date, path, pv_count, uv_count)
+        VALUES (#{statDate}, #{path}, 1, 0)
+        ON DUPLICATE KEY UPDATE pv_count = pv_count + 1
+    </insert>
+    
+    <update id="updateUV">
+        UPDATE blog_statistics 
+        SET uv_count = #{uvCount}
+        WHERE stat_date = #{statDate} AND (path = #{path} OR (path IS NULL AND #{path} IS NULL))
+    </update>
+    
+    <insert id="insertOrUpdateStatistics">
+        INSERT INTO blog_statistics (stat_date, path, pv_count, uv_count)
+        VALUES (#{statDate}, #{path}, #{pvCount}, #{uvCount})
+        ON DUPLICATE KEY UPDATE 
+            pv_count = #{pvCount},
+            uv_count = #{uvCount}
+    </insert>
+    
+</mapper>
+
+
+
+
+
+
+
