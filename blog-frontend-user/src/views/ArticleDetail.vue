@@ -1,316 +1,295 @@
-
 <template>
-  <div class="article-detail">
+  <div class="yq-detail">
     <!-- 阅读进度条 -->
-    <div class="reading-progress" :style="{ width: progressPercent + '%' }"></div>
-
-    <!-- 回到顶部 -->
-    <transition name="back-to-top">
-      <button
-          v-show="showBackToTop"
-          class="back-to-top-btn"
-          @click="scrollToTop"
-          title="回到顶部"
-      >
-        <el-icon><Top /></el-icon>
-      </button>
-    </transition>
+    <div class="yq-reading-progress" :style="{ width: progressPercent + '%' }"></div>
 
     <!-- 顶部导航 -->
-    <div class="detail-header">
-      <div class="header-content">
-        <div class="header-left">
-          <h1 class="logo" @click="$router.push('/')">个人博客</h1>
+    <header class="yq-header">
+      <div class="yq-header__inner">
+        <div class="yq-header__left">
+          <h1 class="yq-logo" @click="$router.push('/')">
+            <span class="yq-logo__mark">墨</span>
+            <span class="yq-logo__text">个人博客</span>
+          </h1>
+          <nav class="yq-breadcrumb" v-if="breadcrumbs.length">
+            <span class="yq-breadcrumb__sep">/</span>
+            <a class="yq-breadcrumb__item" @click.prevent="$router.push('/')">首页</a>
+            <template v-for="bc in breadcrumbs" :key="bc.id">
+              <span class="yq-breadcrumb__sep">/</span>
+              <a class="yq-breadcrumb__item" @click.prevent="onBreadcrumbClick(bc)">{{ bc.name }}</a>
+            </template>
+          </nav>
         </div>
-        <div class="header-actions">
+
+        <div class="yq-header__right">
           <el-button
-            type="primary"
             v-if="userStore.isLoggedIn"
+            type="primary"
+            class="yq-write-btn"
             @click="$router.push('/article/new')"
-            :icon="Plus"
-            size="small"
           >
-            写文章
+            <el-icon><EditPen /></el-icon>
+            <span>写文章</span>
           </el-button>
-          <el-button v-if="!userStore.isLoggedIn" @click="$router.push('/login')" size="small">登录</el-button>
-          <el-dropdown v-else>
-            <span class="user-info">
-              <el-avatar :size="30" style="margin-right: 6px;">
+          <el-button v-if="!userStore.isLoggedIn" link @click="$router.push('/login')">登录</el-button>
+          <el-dropdown v-else trigger="click">
+            <span class="yq-user">
+              <el-avatar :size="28" class="yq-user__avatar">
                 {{ (userStore.userInfo?.nickname || userStore.userInfo?.username || 'U').charAt(0).toUpperCase() }}
               </el-avatar>
-              {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
-              <el-icon><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item @click="$router.push('/')">
-                  <el-icon><HomeFilled /></el-icon>
-                  首页
+                  <el-icon><HomeFilled /></el-icon> 首页
                 </el-dropdown-item>
                 <el-dropdown-item @click="$router.push('/my/articles')">
-                  <el-icon><Document /></el-icon>
-                  我的文章
+                  <el-icon><Document /></el-icon> 我的文章
                 </el-dropdown-item>
                 <el-dropdown-item @click="$router.push('/my/favorites')">
-                  <el-icon><Star /></el-icon>
-                  我的收藏
+                  <el-icon><Star /></el-icon> 我的收藏
                 </el-dropdown-item>
-                <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
+                <el-dropdown-item divided @click="handleLogout">
+                  <el-icon><SwitchButton /></el-icon> 退出登录
+                </el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
       </div>
+    </header>
+
+    <!-- 加载状态 -->
+    <div v-if="loading" class="yq-state">
+      <el-icon class="is-loading yq-state__icon"><Loading /></el-icon>
+      <p class="yq-state__text">加载中…</p>
     </div>
 
-    <!-- 主内容区 -->
-    <div class="detail-main">
-        <!-- 加载中 -->
-        <div v-if="loading" style="text-align:center; padding: 80px 0;">
-          <el-icon class="is-loading" style="font-size: 32px; color: #667eea;"><Loading /></el-icon>
-          <p style="margin-top: 16px; color: #909399;">加载中...</p>
-        </div>
-        <!-- 加载失败 -->
-        <div v-else-if="loadError" style="text-align:center; padding: 80px 0;">
-          <el-empty description="文章加载失败，请检查后端服务是否启动">
-            <el-button type="primary" @click="$router.push('/')">返回首页</el-button>
-          </el-empty>
-        </div>
-        <div class="article-wrapper" v-else-if="article">
-          <!-- 左侧导航栏（知识库结构） -->
-          <div class="article-sidebar-left">
-            <el-card shadow="never" class="sidebar-card">
-              <template #header>
-                <div class="sidebar-header">
-                  <span>知识库</span>
-                </div>
-              </template>
-              <div class="knowledge-base-nav">
-                <div
-                    v-for="category in categoryTree"
-                    :key="category.id"
-                    class="nav-category"
-                >
-                  <div
-                      class="nav-item"
-                      :class="{ 'active': activeCategoryId === category.id }"
-                      @click="selectCategory(category)"
-                  >
-                    <el-icon v-if="category.children && category.children.length > 0">
-                      <ArrowRight :class="{ 'expanded': expandedCategories.has(category.id) }" />
-                    </el-icon>
-                    <el-icon v-else><Document /></el-icon>
-                    <span>{{ category.name }}</span>
-                  </div>
-                  <div
-                      v-if="category.children && category.children.length > 0 && expandedCategories.has(category.id)"
-                      class="nav-children"
-                  >
-                    <div
-                        v-for="child in category.children"
-                        :key="child.id"
-                        class="nav-item child"
-                        :class="{ 'active': activeCategoryId === child.id }"
-                        @click="selectCategory(child)"
-                    >
-                      <el-icon><Document /></el-icon>
-                      <span>{{ child.name }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+    <div v-else-if="loadError" class="yq-state">
+      <el-empty description="文章加载失败">
+        <el-button type="primary" @click="$router.push('/')">返回首页</el-button>
+      </el-empty>
+    </div>
 
-              <!-- 当前分类下的文章列表 -->
-              <div class="category-articles" v-if="selectedCategoryId || article?.categoryId">
-                <div class="articles-header">相关文章</div>
-                <div
-                    v-for="item in categoryArticles"
-                    :key="item.id"
-                    class="article-item"
-                    :class="{ 'current': item.id === article?.id }"
-                    @click="goToArticle(item.id)"
-                >
-                  <el-icon><Document /></el-icon>
-                  <span>{{ item.title }}</span>
-                </div>
-                <div
-                    v-if="!loadingCategoryArticles && categoryArticles.length === 0"
-                    class="article-item empty"
-                >
-                  该分类下暂无已发布文章
-                </div>
-              </div>
-            </el-card>
-          </div>
-
-          <!-- 中间内容区域 -->
-          <div class="article-content-main" ref="contentMainRef">
-            <!-- 面包屑 -->
-            <nav class="article-breadcrumb" v-if="breadcrumbs.length > 0">
-              <a class="bc-item" @click.prevent="$router.push('/')">首页</a>
-              <span
-                  v-for="bc in breadcrumbs"
-                  :key="bc.id"
-                  class="bc-segment"
+    <!-- 三栏主体 -->
+    <main class="yq-main" v-else-if="article">
+      <!-- 左：知识库目录树 -->
+      <aside class="yq-sidebar">
+        <div class="yq-sidebar__section">
+          <div class="yq-sidebar__title">知识库</div>
+          <nav class="yq-tree">
+            <div v-for="category in categoryTree" :key="category.id" class="yq-tree__node">
+              <a
+                class="yq-tree__item"
+                :class="{ 'is-active': activeCategoryId === category.id }"
+                @click="selectCategory(category)"
               >
-                <span class="bc-sep">/</span>
-                <a class="bc-item" @click.prevent="onBreadcrumbClick(bc)">{{ bc.name }}</a>
-              </span>
-              <span class="bc-segment">
-                <span class="bc-sep">/</span>
-                <span class="bc-item current">{{ article.title }}</span>
-              </span>
-            </nav>
-
-            <div class="article-content">
-              <h1 class="article-title">{{ article.title }}</h1>
-              <div class="article-meta">
-                <div class="meta-left">
-                <span class="meta-item">
-                  <el-icon><Calendar /></el-icon>
-                  {{ formatDate(article.createTime) }}
-                </span>
-                  <span class="meta-item">
-                  <el-icon><View /></el-icon>
-                  {{ article.viewCount || 0 }}
-                </span>
-                  <span class="meta-item">
-                  <el-icon><ChatLineRound /></el-icon>
-                  {{ totalComments }}
-                </span>
-                  <span class="meta-item" v-if="readingStats.words > 0" :title="`约 ${readingStats.words} 字`">
-                  <el-icon><Reading /></el-icon>
-                  {{ readingStats.minutes }} 分钟阅读
-                </span>
-                </div>
-                <div class="meta-right">
-                  <el-button
-                      :type="isLiked ? 'danger' : 'default'"
-                      :icon="isLiked ? 'StarFilled' : 'Star'"
-                      circle
-                      @click="handleLike"
-                      :loading="likeLoading"
-                      :title="isLiked ? '取消点赞' : '点赞'"
-                  >
-                    {{ likeCount }}
-                  </el-button>
-                  <el-button
-                      :type="isFavorited ? 'warning' : 'default'"
-                      :icon="isFavorited ? 'Collection' : 'Star'"
-                      circle
-                      @click="handleFavorite"
-                      :loading="favoriteLoading"
-                      :title="isFavorited ? '取消收藏' : '收藏'"
-                  >
-                  </el-button>
-                </div>
-              </div>
-              <MarkdownViewer :content="article.content" @toc-updated="handleTocUpdated" />
-            </div>
-
-            <el-divider />
-
-            <div class="comment-section">
-              <h3>评论 ({{ totalComments }})</h3>
-
-              <!-- 发表评论表单 -->
-              <el-form :model="commentForm" class="comment-form">
-                <el-form-item v-if="!userStore.isLoggedIn">
-                  <el-input
-                      v-model="commentForm.nickname"
-                      placeholder="昵称"
-                      style="width: 200px; margin-right: 10px;"
-                  />
-                  <el-input
-                      v-model="commentForm.email"
-                      placeholder="邮箱（可选）"
-                      style="width: 200px; margin-right: 10px;"
-                  />
-                </el-form-item>
-                <el-form-item v-else>
-                  <el-tag type="info">
-                    以 {{ userStore.userInfo?.nickname || userStore.userInfo?.username }} 身份评论
-                  </el-tag>
-                  <el-button
-                      type="text"
-                      size="small"
-                      @click="userStore.logout()"
-                      style="margin-left: 10px;"
-                  >
-                    退出
-                  </el-button>
-                </el-form-item>
-                <el-form-item>
-                  <el-input
-                      v-model="commentForm.content"
-                      type="textarea"
-                      :rows="4"
-                      placeholder="请输入评论内容"
-                  />
-                </el-form-item>
-                <el-form-item>
-                  <el-button type="primary" @click="submitComment" :loading="submitting">
-                    发表评论
-                  </el-button>
-                </el-form-item>
-              </el-form>
-
-              <!-- 评论列表（树形结构） -->
-              <div class="comments-list" v-if="comments.length > 0">
-                <CommentItem
-                    v-for="comment in comments"
-                    :key="comment.id"
-                    :comment="comment"
-                    :article-id="article.id"
-                    @reply="handleReply"
-                    @refresh="loadComments"
-                />
-              </div>
-              <el-empty v-else description="暂无评论，快来发表第一条评论吧！" />
-            </div>
-          </div>
-
-          <!-- 右侧大纲栏 -->
-          <div class="article-sidebar-right">
-            <el-card shadow="never" class="sidebar-card toc-card" v-if="toc.length > 0">
-              <template #header>
-                <div class="sidebar-header">
-                  <span>大纲</span>
-                </div>
-              </template>
-              <ul class="toc-list">
-                <li
-                    v-for="item in toc"
-                    :key="item.id"
-                    :class="['toc-item', `toc-level-${item.level}`, { 'toc-active': item.id === activeTocId }]"
+                <el-icon class="yq-tree__caret" v-if="category.children && category.children.length">
+                  <ArrowRight :class="{ 'is-expanded': expandedCategories.has(category.id) }" />
+                </el-icon>
+                <el-icon class="yq-tree__icon" v-else><Folder /></el-icon>
+                <span class="yq-tree__label">{{ category.name }}</span>
+              </a>
+              <div
+                v-if="category.children && category.children.length && expandedCategories.has(category.id)"
+                class="yq-tree__children"
+              >
+                <a
+                  v-for="child in category.children"
+                  :key="child.id"
+                  class="yq-tree__item is-child"
+                  :class="{ 'is-active': activeCategoryId === child.id }"
+                  @click="selectCategory(child)"
                 >
-                  <a
-                      :href="`#${item.id}`"
-                      @click.prevent="scrollToHeading(item.id)"
-                      :title="item.text"
-                  >
-                    {{ item.text }}
-                  </a>
-                </li>
-              </ul>
-            </el-card>
-          </div>
+                  <el-icon class="yq-tree__icon"><Folder /></el-icon>
+                  <span class="yq-tree__label">{{ child.name }}</span>
+                </a>
+              </div>
+            </div>
+          </nav>
         </div>
-    </div>
+
+        <div class="yq-sidebar__section" v-if="selectedCategoryId || article?.categoryId">
+          <div class="yq-sidebar__title">相关文章</div>
+          <nav class="yq-tree">
+            <a
+              v-for="item in categoryArticles"
+              :key="item.id"
+              class="yq-tree__item"
+              :class="{ 'is-active': item.id === article?.id }"
+              @click="goToArticle(item.id)"
+              :title="item.title"
+            >
+              <el-icon class="yq-tree__icon"><Document /></el-icon>
+              <span class="yq-tree__label">{{ item.title }}</span>
+            </a>
+            <div v-if="!loadingCategoryArticles && !categoryArticles.length" class="yq-tree__empty">
+              暂无已发布文章
+            </div>
+          </nav>
+        </div>
+      </aside>
+
+      <!-- 中：正文 -->
+      <article class="yq-article" ref="contentMainRef">
+        <header class="yq-article__head">
+          <h1 class="yq-article__title">{{ article.title }}</h1>
+          <div class="yq-article__meta">
+            <span class="yq-meta">
+              <el-icon><Calendar /></el-icon>
+              {{ formatDate(article.createTime) }}
+            </span>
+            <span class="yq-meta">
+              <el-icon><View /></el-icon>
+              {{ article.viewCount || 0 }} 阅读
+            </span>
+            <span class="yq-meta">
+              <el-icon><ChatLineRound /></el-icon>
+              {{ totalComments }} 评论
+            </span>
+            <span class="yq-meta" v-if="readingStats.words > 0" :title="`约 ${readingStats.words} 字`">
+              <el-icon><Reading /></el-icon>
+              {{ readingStats.minutes }} 分钟阅读
+            </span>
+          </div>
+        </header>
+
+        <div class="yq-article__body yq-prose">
+          <MarkdownViewer :content="article.content" @toc-updated="handleTocUpdated" />
+        </div>
+
+        <!-- 文末互动 -->
+        <div class="yq-article__actions">
+          <button
+            class="yq-action"
+            :class="{ 'is-on': isLiked }"
+            @click="handleLike"
+            :disabled="likeLoading"
+          >
+            <el-icon><component :is="isLiked ? StarFilled : Star" /></el-icon>
+            <span>{{ isLiked ? '已喜欢' : '喜欢' }}</span>
+            <span class="yq-action__count">{{ likeCount }}</span>
+          </button>
+          <button
+            class="yq-action"
+            :class="{ 'is-on': isFavorited }"
+            @click="handleFavorite"
+            :disabled="favoriteLoading"
+          >
+            <el-icon><component :is="isFavorited ? CollectionTag : Collection" /></el-icon>
+            <span>{{ isFavorited ? '已收藏' : '收藏' }}</span>
+          </button>
+        </div>
+
+        <!-- 评论区 -->
+        <section class="yq-comments">
+          <div class="yq-comments__header">
+            <h2 class="yq-comments__title">评论</h2>
+            <span class="yq-comments__count">{{ totalComments }}</span>
+          </div>
+
+          <div class="yq-comment-form">
+            <div v-if="!userStore.isLoggedIn" class="yq-comment-form__guest">
+              <el-input
+                v-model="commentForm.nickname"
+                placeholder="昵称"
+                class="yq-comment-form__input"
+              />
+              <el-input
+                v-model="commentForm.email"
+                placeholder="邮箱（可选）"
+                class="yq-comment-form__input"
+              />
+            </div>
+            <div v-else class="yq-comment-form__user">
+              <el-avatar :size="32" class="yq-user__avatar">
+                {{ (userStore.userInfo?.nickname || userStore.userInfo?.username || 'U').charAt(0).toUpperCase() }}
+              </el-avatar>
+              <span class="yq-comment-form__user-name">
+                {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
+              </span>
+            </div>
+            <el-input
+              v-model="commentForm.content"
+              type="textarea"
+              :rows="3"
+              :placeholder="commentForm.parentId ? '回复评论…' : '写下你的想法…'"
+              class="yq-comment-form__textarea"
+              resize="none"
+            />
+            <div class="yq-comment-form__foot">
+              <span v-if="commentForm.parentId" class="yq-comment-form__hint">
+                回复中
+                <a @click="cancelReply">取消</a>
+              </span>
+              <span v-else></span>
+              <el-button type="primary" @click="submitComment" :loading="submitting">
+                发表评论
+              </el-button>
+            </div>
+          </div>
+
+          <div class="yq-comment-list" v-if="comments.length">
+            <CommentItem
+              v-for="comment in comments"
+              :key="comment.id"
+              :comment="comment"
+              :article-id="article.id"
+              @reply="handleReply"
+              @refresh="loadComments"
+            />
+          </div>
+          <div v-else class="yq-comment-empty">
+            还没有评论，来留下第一条想法吧
+          </div>
+        </section>
+      </article>
+
+      <!-- 右：大纲 -->
+      <aside class="yq-toc" v-if="toc.length">
+        <div class="yq-toc__title">目录</div>
+        <ul class="yq-toc__list">
+          <li
+            v-for="item in toc"
+            :key="item.id"
+            class="yq-toc__item"
+            :class="[`is-level-${item.level}`, { 'is-active': item.id === activeTocId }]"
+          >
+            <a :href="`#${item.id}`" @click.prevent="scrollToHeading(item.id)" :title="item.text">
+              {{ item.text }}
+            </a>
+          </li>
+        </ul>
+      </aside>
+    </main>
+
+    <!-- 回到顶部 -->
+    <transition name="back-to-top">
+      <button
+        v-show="showBackToTop"
+        class="yq-back-top"
+        @click="scrollToTop"
+        title="回到顶部"
+      >
+        <el-icon><Top /></el-icon>
+      </button>
+    </transition>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { getArticle, toggleLike, getLikeStatus, toggleFavorite, getFavoriteStatus } from '../api/article'
+import { useRoute, useRouter } from 'vue-router'
+import { getArticle, toggleLike, getLikeStatus, toggleFavorite, getFavoriteStatus, getArticles } from '../api/article'
 import { getCommentTree, createComment } from '../api/comment'
-import { ElMessage } from 'element-plus'
-import { Calendar, View, ChatLineRound, Document, ArrowRight, Plus, ArrowDown, Star, HomeFilled, Loading, Reading, Top } from '@element-plus/icons-vue'
-import { useUserStore } from '../store/user'
-import { useRouter } from 'vue-router'
 import { getCategoryTree } from '../api/category'
-import { getArticles } from '../api/article'
+import { ElMessage } from 'element-plus'
+import {
+  Calendar, View, ChatLineRound, Document, ArrowRight, Star, StarFilled,
+  Collection, CollectionTag, HomeFilled, Loading, Reading, Top, Folder,
+  EditPen, SwitchButton
+} from '@element-plus/icons-vue'
+import { useUserStore } from '../store/user'
 import CommentItem from '../components/CommentItem.vue'
 import MarkdownViewer from '../components/MarkdownViewer.vue'
 
@@ -323,6 +302,7 @@ const handleLogout = () => {
   ElMessage.success('已退出登录')
   router.push('/')
 }
+
 const contentMainRef = ref(null)
 const loading = ref(true)
 const loadError = ref(false)
@@ -332,7 +312,6 @@ const categoryArticles = ref([])
 const loadingCategoryArticles = ref(false)
 const selectedCategoryId = ref(null)
 const expandedCategories = ref(new Set())
-// 用户点过分类就亮哪个，没点过才退回当前文章所在分类
 const activeCategoryId = computed(() => selectedCategoryId.value ?? article.value?.categoryId ?? null)
 const comments = ref([])
 const submitting = ref(false)
@@ -350,6 +329,9 @@ const commentForm = ref({
   parentId: null
 })
 
+const progressPercent = ref(0)
+const showBackToTop = ref(false)
+
 onMounted(async () => {
   if (userStore.isLoggedIn && !userStore.userInfo) {
     await userStore.fetchUserInfo()
@@ -365,14 +347,13 @@ onMounted(async () => {
   loadFavoriteStatus()
   if (article.value?.categoryId) {
     await loadCategoryArticles(article.value.categoryId)
-    // 展开当前文章所在的分类
     expandCategoryPath(article.value.categoryId)
   }
+  window.addEventListener('scroll', handleScroll)
 })
 
-// 监听路由参数变化，切换文章时重新加载
-// 注意：不要在这里把 article 置 null，否则模板的 v-else-if="article" 会卸载整块布局
-// 让 loadArticle 拉到新数据后整体替换，过渡更平滑
+onUnmounted(() => window.removeEventListener('scroll', handleScroll))
+
 watch(() => route.params.id, async (newId, oldId) => {
   if (newId && newId !== oldId) {
     activeTocId.value = ''
@@ -390,41 +371,35 @@ watch(() => route.params.id, async (newId, oldId) => {
 })
 
 const totalComments = computed(() => {
-  const count = (commentList) => {
+  const count = (list) => {
+    if (!Array.isArray(list)) return 0
     let total = 0
-    for (const comment of commentList) {
+    for (const c of list) {
       total += 1
-      if (comment.children && comment.children.length > 0) {
-        total += count(comment.children)
-      }
+      if (c?.children?.length) total += count(c.children)
     }
     return total
   }
   return count(comments.value)
 })
 
-// 字数 / 预计阅读时长
 const readingStats = computed(() => {
   const md = article.value?.content || ''
   if (!md) return { words: 0, minutes: 0 }
-  // 去掉代码块、HTML 标签、链接标记，保留可读文字
   const stripped = md
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/`[^`]*`/g, ' ')
-      .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
-      .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/[#>*_~\-]/g, ' ')
-  // 中文字符按字算，英文按词算
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_~\-]/g, ' ')
   const cn = (stripped.match(/[一-龥]/g) || []).length
   const en = (stripped.match(/[a-zA-Z0-9]+/g) || []).length
   const words = cn + en
-  // 中文 ~300 字/分钟，英文 ~220 词/分钟，取一个折中
   const minutes = Math.max(1, Math.round((cn / 300) + (en / 220)))
   return { words, minutes }
 })
 
-// 面包屑：根据当前文章 categoryId 在 categoryTree 上反查路径
 const breadcrumbs = computed(() => {
   const targetId = article.value?.categoryId
   if (!targetId || categoryTree.value.length === 0) return []
@@ -432,7 +407,7 @@ const breadcrumbs = computed(() => {
     for (const n of nodes) {
       const next = [...path, { id: n.id, name: n.name }]
       if (n.id === id) return next
-      if (n.children && n.children.length > 0) {
+      if (n.children?.length) {
         const sub = findPath(n.children, id, next)
         if (sub) return sub
       }
@@ -443,208 +418,144 @@ const breadcrumbs = computed(() => {
 })
 
 const onBreadcrumbClick = (bc) => {
-  // 点击分类面包屑：在左侧选中并加载文章列表，等同点左侧分类
-  selectCategory({ id: bc.id, name: bc.name })
-  // 滚动到顶部，让左侧侧栏可见
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  router.push(`/?categoryId=${bc.id}`)
 }
 
 const loadCategoryTree = async () => {
   try {
     const res = await getCategoryTree()
     categoryTree.value = res.data || []
-  } catch (error) {
-    console.error('加载分类树失败', error)
-  }
+  } catch (e) { console.error('加载分类树失败', e) }
 }
 
 const loadCategoryArticles = async (categoryId) => {
   loadingCategoryArticles.value = true
   try {
-    const res = await getArticles({
-      current: 1,
-      size: 50,
-      categoryId: categoryId,
-      status: 2
-    })
+    const res = await getArticles({ current: 1, size: 50, categoryId, status: 2 })
     categoryArticles.value = res.data.records || []
-  } catch (error) {
-    console.error('加载分类文章失败', error)
+  } catch (e) {
+    console.error('加载分类文章失败', e)
     categoryArticles.value = []
   } finally {
     loadingCategoryArticles.value = false
   }
 }
 
-// 点击左侧分类：选中并加载该分类下的文章；如果有子分类则同时切换展开状态
 const selectCategory = (category) => {
   selectedCategoryId.value = category.id
   loadCategoryArticles(category.id)
-  if (category.children && category.children.length > 0) {
+  if (category.children?.length) {
     const newSet = new Set(expandedCategories.value)
-    if (newSet.has(category.id)) {
-      newSet.delete(category.id)
-    } else {
-      newSet.add(category.id)
-    }
+    newSet.has(category.id) ? newSet.delete(category.id) : newSet.add(category.id)
     expandedCategories.value = newSet
   }
 }
 
-
 const expandCategoryPath = (categoryId) => {
-  // 找到分类路径并展开
-  const findPath = (categories, targetId, path = []) => {
-    for (const cat of categories) {
-      if (cat.id === targetId) {
-        return [...path, cat.id]
-      }
-      if (cat.children && cat.children.length > 0) {
-        const found = findPath(cat.children, targetId, [...path, cat.id])
+  const findPath = (cats, targetId, path = []) => {
+    for (const c of cats) {
+      if (c.id === targetId) return [...path, c.id]
+      if (c.children?.length) {
+        const found = findPath(c.children, targetId, [...path, c.id])
         if (found) return found
       }
     }
     return null
   }
-
   const path = findPath(categoryTree.value, categoryId)
   if (path) {
-    // 重新赋值触发响应式
     const newSet = new Set(expandedCategories.value)
     path.forEach(id => newSet.add(id))
     expandedCategories.value = newSet
   }
 }
 
-const goToArticle = (articleId) => {
-  router.push(`/article/${articleId}`)
-}
+const goToArticle = (id) => router.push(`/article/${id}`)
 
 const loadArticle = async () => {
-  // 只在第一次（还没有文章数据）时显示全屏 loading；
-  // 切换文章时让旧内容继续显示，等新数据回来再整体替换，避免布局抖动
   const isInitialLoad = !article.value
-  if (isInitialLoad) {
-    loading.value = true
-  }
+  if (isInitialLoad) loading.value = true
   loadError.value = false
   try {
     const res = await getArticle(route.params.id)
     article.value = res.data
     likeCount.value = res.data.likeCount || 0
-  } catch (error) {
-    if (isInitialLoad) {
-      loadError.value = true
-    }
-    console.error('加载文章失败', error)
+  } catch (e) {
+    if (isInitialLoad) loadError.value = true
+    console.error('加载文章失败', e)
   } finally {
     loading.value = false
   }
 }
 
 const loadLikeStatus = async () => {
-  // 未登录用户不需要加载点赞状态
-  if (!userStore.isLoggedIn) {
-    return
-  }
-
+  if (!userStore.isLoggedIn) return
   try {
     const res = await getLikeStatus(route.params.id)
     isLiked.value = res.data.isLiked || false
     likeCount.value = res.data.likeCount || 0
-  } catch (error) {
-    // 静默失败，不影响页面显示
-    console.debug('加载点赞状态失败（可能未登录）', error)
-  }
+  } catch (e) { console.debug(e) }
 }
 
 const loadFavoriteStatus = async () => {
-  // 未登录用户不需要加载收藏状态
-  if (!userStore.isLoggedIn) {
-    return
-  }
-
+  if (!userStore.isLoggedIn) return
   try {
     const res = await getFavoriteStatus(route.params.id)
     isFavorited.value = res.data.isFavorited || false
-  } catch (error) {
-    // 静默失败，不影响页面显示
-    console.debug('加载收藏状态失败（可能未登录）', error)
-  }
+  } catch (e) { console.debug(e) }
 }
 
 const handleLike = async () => {
-  if (!userStore.isLoggedIn) {
-    ElMessage.warning('请先登录')
-    return
-  }
-
+  if (!userStore.isLoggedIn) { ElMessage.warning('请先登录'); return }
   likeLoading.value = true
   try {
     const res = await toggleLike(route.params.id)
     isLiked.value = res.data.isLiked
     likeCount.value = res.data.likeCount
-    ElMessage.success(isLiked.value ? '点赞成功' : '取消点赞')
-  } catch (error) {
-    ElMessage.error('操作失败')
-  } finally {
-    likeLoading.value = false
-  }
+  } catch (e) { ElMessage.error('操作失败') }
+  finally { likeLoading.value = false }
 }
 
 const handleFavorite = async () => {
-  if (!userStore.isLoggedIn) {
-    ElMessage.warning('请先登录')
-    return
-  }
-
+  if (!userStore.isLoggedIn) { ElMessage.warning('请先登录'); return }
   favoriteLoading.value = true
   try {
     const res = await toggleFavorite(route.params.id)
     isFavorited.value = res.data.isFavorited
-    ElMessage.success(isFavorited.value ? '收藏成功' : '取消收藏')
-  } catch (error) {
-    ElMessage.error('操作失败')
-  } finally {
-    favoriteLoading.value = false
-  }
+    ElMessage.success(isFavorited.value ? '已收藏' : '已取消')
+  } catch (e) { ElMessage.error('操作失败') }
+  finally { favoriteLoading.value = false }
 }
 
 const loadComments = async () => {
   try {
     const res = await getCommentTree(route.params.id)
     comments.value = res.data || []
-  } catch (error) {
-    console.error('加载评论失败', error)
-    ElMessage.error('加载评论失败')
-  }
+  } catch (e) { console.error('加载评论失败', e) }
 }
 
 const handleReply = (parentComment) => {
   commentForm.value.parentId = parentComment.id
   commentForm.value.content = `@${parentComment.nickname} `
-  document.querySelector('.comment-form')?.scrollIntoView({ behavior: 'smooth' })
+  document.querySelector('.yq-comment-form')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+const cancelReply = () => {
+  commentForm.value.parentId = null
+  commentForm.value.content = ''
 }
 
 const submitComment = async () => {
   if (!userStore.isLoggedIn && !commentForm.value.nickname) {
-    ElMessage.warning('请填写昵称或先登录')
-    return
+    ElMessage.warning('请填写昵称或先登录'); return
   }
-
   if (!commentForm.value.content) {
-    ElMessage.warning('请填写评论内容')
-    return
+    ElMessage.warning('请填写评论内容'); return
   }
-
   submitting.value = true
   try {
-    await createComment({
-      articleId: route.params.id,
-      ...commentForm.value
-    })
+    await createComment({ articleId: route.params.id, ...commentForm.value })
     ElMessage.success(commentForm.value.parentId ? '回复成功' : '评论成功')
-
     const nickname = userStore.userInfo?.nickname || userStore.userInfo?.username || commentForm.value.nickname
     const email = userStore.userInfo?.email || commentForm.value.email
     commentForm.value = {
@@ -654,7 +565,7 @@ const submitComment = async () => {
       parentId: null
     }
     loadComments()
-  } catch (error) {
+  } catch (e) {
     ElMessage.error(commentForm.value.parentId ? '回复失败' : '评论失败')
   } finally {
     submitting.value = false
@@ -663,569 +574,436 @@ const submitComment = async () => {
 
 const formatDate = (date) => {
   if (!date) return ''
-  return new Date(date).toLocaleString('zh-CN')
+  return new Date(date).toLocaleDateString('zh-CN', {
+    year: 'numeric', month: 'long', day: 'numeric'
+  })
 }
 
-const handleTocUpdated = (tocData) => {
-  toc.value = tocData
-}
+const handleTocUpdated = (tocData) => { toc.value = tocData }
 
 const scrollToHeading = (id) => {
-  const element = document.getElementById(id)
-  if (element) {
-    // 使用 scrollIntoView 兼容所有滚动容器
-    const headerHeight = 80
-    const elementTop = element.getBoundingClientRect().top + window.pageYOffset - headerHeight
-    window.scrollTo({ top: elementTop, behavior: 'smooth' })
+  const el = document.getElementById(id)
+  if (el) {
+    const elTop = el.getBoundingClientRect().top + window.pageYOffset - 80
+    window.scrollTo({ top: elTop, behavior: 'smooth' })
     activeTocId.value = id
   }
 }
 
-// 监听滚动，更新当前激活的标题
-onMounted(() => {
-  window.addEventListener('scroll', handleScroll)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-})
-
-// 阅读进度 + 回到顶部
-const progressPercent = ref(0)
-const showBackToTop = ref(false)
-
-const scrollToTop = () => {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
 const handleScroll = () => {
-  // 标题高亮
   const headings = document.querySelectorAll('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]')
   let current = ''
-  for (const heading of headings) {
-    const rect = heading.getBoundingClientRect()
-    if (rect.top <= 100) {
-      current = heading.id
-    } else {
-      break
-    }
+  for (const h of headings) {
+    const rect = h.getBoundingClientRect()
+    if (rect.top <= 100) current = h.id
+    else break
   }
-  if (current) {
-    activeTocId.value = current
-  }
+  if (current) activeTocId.value = current
 
-  // 阅读进度（基于 documentElement 总高度）
   const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0
   const total = (document.documentElement.scrollHeight - window.innerHeight) || 1
-  const ratio = Math.min(100, Math.max(0, (scrollTop / total) * 100))
-  progressPercent.value = ratio
-
-  // 回到顶部按钮
+  progressPercent.value = Math.min(100, Math.max(0, (scrollTop / total) * 100))
   showBackToTop.value = scrollTop > 400
 }
+
+const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 </script>
 
 <style scoped>
-.article-detail {
+.yq-detail {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--yq-bg-canvas);
 }
 
-/* 阅读进度条 */
-.reading-progress {
+/* ========== 阅读进度条 ========== */
+.yq-reading-progress {
   position: fixed;
-  top: 0;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  top: 0; left: 0;
+  height: 2px;
+  background: var(--yq-brand);
   z-index: 200;
-  transition: width .15s linear;
-  box-shadow: 0 0 8px rgba(102, 126, 234, .35);
+  transition: width 0.15s linear;
 }
 
-/* 回到顶部按钮 */
-.back-to-top-btn {
-  position: fixed;
-  right: 32px;
-  bottom: 40px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(102, 126, 234, .25);
-  background: rgba(255, 255, 255, .92);
-  backdrop-filter: blur(10px);
-  color: #667eea;
-  font-size: 18px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, .12);
-  transition: all .25s ease;
-  z-index: 150;
-}
-.back-to-top-btn:hover {
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: #fff;
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(102, 126, 234, .35);
-  border-color: transparent;
-}
-.back-to-top-enter-active,
-.back-to-top-leave-active {
-  transition: opacity .25s ease, transform .25s ease;
-}
-.back-to-top-enter-from,
-.back-to-top-leave-to {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-/* 主内容区 */
-.detail-main {
-  padding-top: 0;
-}
-
-.detail-header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  padding: 0;
-  height: 64px;
+/* ========== 头部 ========== */
+.yq-header {
   position: sticky;
   top: 0;
   z-index: 100;
-  border-bottom: 1px solid rgba(225, 232, 237, 0.8);
+  height: var(--yq-header-height);
+  background: var(--yq-bg-page);
+  border-bottom: 1px solid var(--yq-border-light);
 }
-
-.header-content {
+.yq-header__inner {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
   height: 100%;
-  max-width: 1400px;
+  max-width: var(--yq-page-max);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--yq-space-6);
+  gap: var(--yq-space-4);
 }
+.yq-header__left { display: flex; align-items: center; gap: var(--yq-space-4); flex: 1; min-width: 0; }
+.yq-header__right { display: flex; align-items: center; gap: var(--yq-space-2); flex-shrink: 0; }
 
-.header-left {
-  display: flex;
-  align-items: center;
-}
-
-.logo {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
-  background-size: 200% 200%;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  cursor: pointer;
-  transition: all 0.3s;
-  animation: gradientText 3s ease infinite;
-}
-
-@keyframes gradientText {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-.logo:hover {
-  transform: scale(1.05);
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-info {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 14px;
-  color: #303133;
-  transition: background 0.2s;
-}
-
-.user-info:hover {
-  background: #f6f8fa;
-}
-
-.article-wrapper {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 24px;
-  position: relative;
-  display: flex;
-  gap: 24px;
-}
-
-.article-sidebar-left {
-  width: 240px;
+.yq-logo {
+  display: flex; align-items: center; gap: var(--yq-space-2);
+  cursor: pointer; user-select: none;
+  font-size: var(--yq-fs-lg); font-weight: var(--yq-fw-semibold);
+  color: var(--yq-text-title); letter-spacing: -0.01em;
   flex-shrink: 0;
 }
-
-.article-content-main {
-  flex: 1;
-  min-width: 0;
+.yq-logo__mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px;
+  border-radius: var(--yq-radius-md);
+  background: var(--yq-brand); color: #fff;
+  font-size: var(--yq-fs-md); font-weight: var(--yq-fw-bold);
+  font-family: var(--yq-font-serif);
 }
-
-.article-sidebar-right {
-  width: 260px;
-  flex-shrink: 0;
-}
-
-.sidebar-card {
-  position: sticky;
-  top: 80px;
-  max-height: calc(100vh - 100px);
-  overflow-y: auto;
-}
-
-.sidebar-header {
-  font-weight: 600;
-  font-size: 14px;
-  color: #24292e;
-}
-
-.knowledge-base-nav {
-  padding: 8px 0;
-}
-
-.nav-category {
-  margin-bottom: 4px;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  cursor: pointer;
-  border-radius: 4px;
-  color: #586069;
-  font-size: 14px;
-  transition: all 0.2s;
-  user-select: none;
-}
-
-.nav-item:hover {
-  background-color: #f6f8fa;
-}
-
-.nav-item.active {
-  background-color: #e6f7ff;
-  color: #0366d6;
-  font-weight: 500;
-}
-
-.nav-item.child {
-  padding-left: 32px;
-  font-size: 13px;
-}
-
-.nav-children {
-  margin-left: 20px;
-}
-
-.nav-item .el-icon.expanded {
-  transform: rotate(90deg);
-  transition: transform 0.2s;
-}
-
-.category-articles {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #e1e4e8;
-}
-
-.articles-header {
-  font-size: 12px;
-  font-weight: 600;
-  color: #586069;
-  margin-bottom: 8px;
-  padding: 0 12px;
-}
-
-.article-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-  border-radius: 4px;
-  color: #586069;
-  font-size: 13px;
-  transition: all 0.2s;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.article-item:hover {
-  background-color: #f6f8fa;
-  color: #0366d6;
-}
-
-.article-item.current {
-  background-color: #e6f7ff;
-  color: #0366d6;
-  font-weight: 500;
-}
-
-.article-item.empty {
-  cursor: default;
-  color: #909399;
-  font-style: italic;
-  font-size: 12px;
-}
-
-.article-item.empty:hover {
-  background-color: transparent;
-}
-
-.article-item span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.toc-card {
-  padding: 0;
-}
-
-.toc-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.toc-item {
-  margin-bottom: 6px;
-  line-height: 1.5;
-}
-
-.toc-item a {
-  color: #586069;
-  text-decoration: none;
-  display: block;
-  padding: 4px 0;
-  transition: color 0.2s;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-.toc-item a:hover {
-  color: #0366d6;
-}
-
-.toc-item.toc-active a {
-  color: #0366d6;
-  font-weight: 600;
-}
-
-.toc-level-1 { padding-left: 0; }
-.toc-level-2 { padding-left: 16px; }
-.toc-level-3 { padding-left: 32px; }
-.toc-level-4 { padding-left: 48px; }
-.toc-level-5 { padding-left: 64px; }
-.toc-level-6 { padding-left: 80px; }
-
-/* 响应式设计 */
-@media (max-width: 1200px) {
-  .article-sidebar-left {
-    display: none;
-  }
-
-  .article-sidebar-right {
-    display: none;
-  }
-
-  .article-content-main {
-    width: 100%;
-  }
-}
+.yq-logo:hover .yq-logo__mark { background: var(--yq-brand-hover); }
 
 /* 面包屑 */
-.article-breadcrumb {
+.yq-breadcrumb {
+  display: flex; align-items: center; gap: var(--yq-space-1);
+  font-size: var(--yq-fs-sm); color: var(--yq-text-tertiary);
+  overflow: hidden; white-space: nowrap;
+}
+.yq-breadcrumb__sep { color: var(--yq-text-disabled); }
+.yq-breadcrumb__item {
+  color: var(--yq-text-secondary); cursor: pointer;
+  padding: 2px 6px; border-radius: var(--yq-radius-sm);
+  transition: background var(--yq-transition-fast);
+  text-overflow: ellipsis; overflow: hidden;
+}
+.yq-breadcrumb__item:hover { background: var(--yq-bg-hover); color: var(--yq-text-primary); }
+
+/* 写文章按钮 */
+.yq-write-btn {
+  height: 32px; padding: 0 var(--yq-space-4);
+  border-radius: var(--yq-radius-md); font-weight: var(--yq-fw-medium);
+}
+.yq-write-btn .el-icon { margin-right: 4px; }
+
+/* 头像 */
+.yq-user {
+  cursor: pointer; display: inline-flex; align-items: center;
+  padding: 2px; border-radius: 50%;
+  transition: box-shadow var(--yq-transition-fast);
+}
+.yq-user:hover { box-shadow: 0 0 0 2px var(--yq-brand-bg); }
+.yq-user__avatar {
+  background: var(--yq-brand); color: #fff;
+  font-weight: var(--yq-fw-semibold); font-size: var(--yq-fs-sm);
+}
+
+/* ========== 加载/错误状态 ========== */
+.yq-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: var(--yq-space-16); gap: var(--yq-space-3);
+}
+.yq-state__icon { font-size: 28px; color: var(--yq-brand); }
+.yq-state__text { color: var(--yq-text-tertiary); font-size: var(--yq-fs-base); }
+
+/* ========== 三栏 ========== */
+.yq-main {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 220px;
+  gap: var(--yq-space-8);
+  max-width: var(--yq-page-max);
+  margin: 0 auto;
+  padding: var(--yq-space-8) var(--yq-space-6);
+  align-items: start;
+}
+
+/* ========== 左侧目录树 ========== */
+.yq-sidebar {
+  position: sticky;
+  top: calc(var(--yq-header-height) + var(--yq-space-6));
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  color: #6a737d;
-  margin-bottom: 12px;
-  padding: 0 4px;
+  flex-direction: column;
+  gap: var(--yq-space-6);
+  max-height: calc(100vh - var(--yq-header-height) - var(--yq-space-12));
+  overflow-y: auto;
+  padding-right: var(--yq-space-2);
 }
-.article-breadcrumb .bc-segment {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.yq-sidebar__section { display: flex; flex-direction: column; gap: var(--yq-space-2); }
+.yq-sidebar__title {
+  padding: 0 var(--yq-space-3);
+  font-size: var(--yq-fs-xs);
+  font-weight: var(--yq-fw-semibold);
+  color: var(--yq-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.article-breadcrumb .bc-item {
-  color: #586069;
+
+.yq-tree { display: flex; flex-direction: column; gap: 2px; }
+.yq-tree__node { display: flex; flex-direction: column; }
+.yq-tree__item {
+  display: flex; align-items: center; gap: var(--yq-space-2);
+  padding: 6px var(--yq-space-3);
+  border-radius: var(--yq-radius-md);
+  color: var(--yq-text-secondary);
+  font-size: var(--yq-fs-base);
   cursor: pointer;
-  text-decoration: none;
-  border-radius: 4px;
-  padding: 2px 6px;
-  transition: all .15s;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.article-breadcrumb .bc-item:hover {
-  color: #0366d6;
-  background: rgba(3, 102, 214, .08);
-}
-.article-breadcrumb .bc-item.current {
-  color: #24292e;
-  font-weight: 500;
-  cursor: default;
-}
-.article-breadcrumb .bc-item.current:hover {
-  background: transparent;
-  color: #24292e;
-}
-.article-breadcrumb .bc-sep {
-  color: #c9d1d9;
+  transition: background var(--yq-transition-fast), color var(--yq-transition-fast);
   user-select: none;
 }
-
-.article-content {
-  background: white;
-  border-radius: 8px;
-  padding: 40px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  margin-bottom: 24px;
+.yq-tree__item:hover { background: var(--yq-bg-hover); color: var(--yq-text-primary); }
+.yq-tree__item.is-active {
+  background: var(--yq-brand-bg);
+  color: var(--yq-brand);
+  font-weight: var(--yq-fw-medium);
 }
-
-.article-title {
-  font-size: 36px;
-  font-weight: 600;
-  margin-bottom: 24px;
-  color: #24292e;
-  line-height: 1.25;
-}
-
-.article-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 0;
-  margin-bottom: 32px;
-  border-bottom: 1px solid #e1e4e8;
-}
-
-.meta-left {
-  display: flex;
-  gap: 24px;
-  align-items: center;
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #586069;
+.yq-tree__item.is-child { padding-left: var(--yq-space-8); }
+.yq-tree__caret {
   font-size: 14px;
+  color: var(--yq-text-tertiary);
+  transition: transform var(--yq-transition-fast);
+  flex-shrink: 0;
+}
+.yq-tree__caret .is-expanded { transform: rotate(90deg); }
+.yq-tree__icon { font-size: 14px; color: var(--yq-text-tertiary); flex-shrink: 0; }
+.yq-tree__label {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.yq-tree__children { display: flex; flex-direction: column; gap: 2px; }
+.yq-tree__empty {
+  padding: var(--yq-space-3);
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-tertiary);
 }
 
-.meta-item .el-icon {
-  font-size: 16px;
+/* ========== 中间正文 ========== */
+.yq-article {
+  min-width: 0;
+  background: var(--yq-bg-surface);
+  border: 1px solid var(--yq-border-light);
+  border-radius: var(--yq-radius-lg);
+  padding: var(--yq-space-12) var(--yq-space-12);
 }
 
-.meta-right {
-  display: flex;
-  gap: 12px;
+.yq-article__head {
+  margin-bottom: var(--yq-space-8);
+  padding-bottom: var(--yq-space-5);
+  border-bottom: 1px solid var(--yq-border-light);
+}
+.yq-article__title {
+  margin: 0 0 var(--yq-space-4);
+  font-size: var(--yq-fs-4xl);
+  font-weight: var(--yq-fw-bold);
+  line-height: var(--yq-lh-tight);
+  color: var(--yq-text-title);
+  letter-spacing: -0.015em;
+}
+.yq-article__meta {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--yq-space-4);
+}
+.yq-meta {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.yq-meta .el-icon { font-size: 14px; }
+
+/* 正文 prose 由 yq-prose 全局类提供，这里只覆盖容器 */
+.yq-article__body {
+  font-size: var(--yq-fs-lg);
+  line-height: var(--yq-lh-reading);
+  color: var(--yq-text-primary);
 }
 
-.comment-section {
-  background: white;
-  border-radius: 8px;
-  padding: 32px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+/* 文末互动 */
+.yq-article__actions {
+  display: flex; gap: var(--yq-space-3);
+  margin-top: var(--yq-space-10);
+  padding-top: var(--yq-space-6);
+  border-top: 1px solid var(--yq-border-light);
+}
+.yq-action {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px var(--yq-space-4);
+  background: var(--yq-bg-surface);
+  border: 1px solid var(--yq-border);
+  border-radius: var(--yq-radius-md);
+  color: var(--yq-text-secondary);
+  font-size: var(--yq-fs-base);
+  cursor: pointer;
+  transition: all var(--yq-transition-fast);
+  font-family: inherit;
+}
+.yq-action:hover {
+  background: var(--yq-bg-hover);
+  border-color: var(--yq-border-strong);
+  color: var(--yq-text-primary);
+}
+.yq-action.is-on {
+  background: var(--yq-brand-bg);
+  border-color: var(--yq-brand-border);
+  color: var(--yq-brand);
+}
+.yq-action__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--yq-fw-medium);
 }
 
-.comment-section h3 {
-  margin-bottom: 24px;
-  color: #24292e;
-  font-size: 20px;
-  font-weight: 600;
+/* ========== 评论 ========== */
+.yq-comments {
+  margin-top: var(--yq-space-12);
+  padding-top: var(--yq-space-8);
+  border-top: 1px solid var(--yq-border-light);
+}
+.yq-comments__header {
+  display: flex; align-items: baseline; gap: var(--yq-space-2);
+  margin-bottom: var(--yq-space-5);
+}
+.yq-comments__title {
+  margin: 0;
+  font-size: var(--yq-fs-xl);
+  font-weight: var(--yq-fw-semibold);
+  color: var(--yq-text-title);
+}
+.yq-comments__count {
+  color: var(--yq-text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
-.comment-form {
-  background: #f6f8fa;
-  padding: 20px;
-  border-radius: 6px;
-  margin-bottom: 24px;
-  border: 1px solid #e1e4e8;
+.yq-comment-form {
+  margin-bottom: var(--yq-space-8);
+  padding: var(--yq-space-5);
+  background: var(--yq-bg-canvas);
+  border: 1px solid var(--yq-border-light);
+  border-radius: var(--yq-radius-lg);
+}
+.yq-comment-form__guest {
+  display: flex; gap: var(--yq-space-2);
+  margin-bottom: var(--yq-space-3);
+}
+.yq-comment-form__user {
+  display: flex; align-items: center; gap: var(--yq-space-2);
+  margin-bottom: var(--yq-space-3);
+  font-size: var(--yq-fs-base);
+  color: var(--yq-text-secondary);
+}
+.yq-comment-form__user-name {
+  font-weight: var(--yq-fw-medium);
+  color: var(--yq-text-primary);
+}
+.yq-comment-form__textarea :deep(.el-textarea__inner) {
+  font-family: var(--yq-font-sans);
+  border-radius: var(--yq-radius-md);
+}
+.yq-comment-form__foot {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: var(--yq-space-3);
+}
+.yq-comment-form__hint {
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-tertiary);
+}
+.yq-comment-form__hint a {
+  color: var(--yq-text-link);
+  cursor: pointer;
+  margin-left: var(--yq-space-2);
 }
 
-.comments-list {
-  margin-top: 24px;
+.yq-comment-list {
+  display: flex; flex-direction: column;
+}
+.yq-comment-empty {
+  padding: var(--yq-space-12);
+  text-align: center;
+  color: var(--yq-text-tertiary);
+  font-size: var(--yq-fs-base);
 }
 
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .article-wrapper {
-    padding: 16px;
-  }
+/* ========== 右侧目录大纲 ========== */
+.yq-toc {
+  position: sticky;
+  top: calc(var(--yq-header-height) + var(--yq-space-6));
+  max-height: calc(100vh - var(--yq-header-height) - var(--yq-space-12));
+  overflow-y: auto;
+  padding-right: var(--yq-space-2);
+}
+.yq-toc__title {
+  padding: 0 var(--yq-space-3) var(--yq-space-2);
+  font-size: var(--yq-fs-xs);
+  font-weight: var(--yq-fw-semibold);
+  color: var(--yq-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.yq-toc__list {
+  list-style: none; padding: 0; margin: 0;
+  border-left: 1px solid var(--yq-border-light);
+}
+.yq-toc__item {
+  position: relative;
+}
+.yq-toc__item a {
+  display: block;
+  padding: 4px var(--yq-space-3);
+  margin-left: -1px;
+  color: var(--yq-text-secondary);
+  font-size: var(--yq-fs-sm);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  transition: all var(--yq-transition-fast);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.yq-toc__item a:hover { color: var(--yq-text-primary); }
+.yq-toc__item.is-active a {
+  color: var(--yq-brand);
+  border-left-color: var(--yq-brand);
+  background: var(--yq-brand-bg);
+}
+.yq-toc__item.is-level-1 a { font-weight: var(--yq-fw-medium); }
+.yq-toc__item.is-level-2 a { padding-left: var(--yq-space-3); }
+.yq-toc__item.is-level-3 a { padding-left: var(--yq-space-6); }
+.yq-toc__item.is-level-4 a { padding-left: var(--yq-space-10); font-size: var(--yq-fs-xs); }
+.yq-toc__item.is-level-5 a,
+.yq-toc__item.is-level-6 a { padding-left: var(--yq-space-12); font-size: var(--yq-fs-xs); }
 
-  .article-content {
-    padding: 24px;
-  }
+/* ========== 回到顶部 ========== */
+.yq-back-top {
+  position: fixed;
+  right: var(--yq-space-8);
+  bottom: var(--yq-space-10);
+  width: 36px; height: 36px;
+  border: 1px solid var(--yq-border);
+  background: var(--yq-bg-page);
+  border-radius: var(--yq-radius-md);
+  color: var(--yq-text-secondary);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--yq-shadow-md);
+  transition: all var(--yq-transition-fast);
+  z-index: 150;
+}
+.yq-back-top:hover {
+  background: var(--yq-bg-hover);
+  color: var(--yq-brand);
+  border-color: var(--yq-brand-border);
+}
+.back-to-top-enter-active,
+.back-to-top-leave-active { transition: opacity 0.2s, transform 0.2s; }
+.back-to-top-enter-from,
+.back-to-top-leave-to { opacity: 0; transform: translateY(8px); }
 
-  .article-title {
-    font-size: 28px;
-  }
-
-  .article-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .meta-right {
-    width: 100%;
-    justify-content: flex-start;
-  }
+/* ========== 响应式 ========== */
+@media (max-width: 1180px) {
+  .yq-main { grid-template-columns: 220px minmax(0, 1fr); }
+  .yq-toc { display: none; }
+}
+@media (max-width: 900px) {
+  .yq-main { grid-template-columns: 1fr; padding: var(--yq-space-4); }
+  .yq-sidebar { position: static; max-height: none; flex-direction: row; overflow-x: auto; }
+  .yq-sidebar__section { min-width: 220px; }
+  .yq-article { padding: var(--yq-space-6); }
+  .yq-article__title { font-size: var(--yq-fs-3xl); }
 }
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

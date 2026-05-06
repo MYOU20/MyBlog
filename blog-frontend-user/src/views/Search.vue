@@ -1,169 +1,157 @@
 <template>
-  <div class="search-page">
-    <el-container>
-      <el-header class="page-header">
-        <div class="header-content">
-          <div class="header-left">
-            <el-button :icon="ArrowLeft" @click="$router.push('/')" circle />
-            <h1>搜索文章</h1>
-          </div>
-          <div class="header-right">
-            <el-button v-if="!userStore.isLoggedIn" @click="$router.push('/login')">登录</el-button>
-            <span class="user-info" v-else>
-              <el-avatar :size="32">
-                {{ (userStore.userInfo?.nickname || userStore.userInfo?.username || 'U').charAt(0).toUpperCase() }}
-              </el-avatar>
-              {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
-            </span>
-          </div>
+  <div class="yq-page">
+    <header class="yq-page__header">
+      <div class="yq-page__header-inner">
+        <div class="yq-page__title-wrap">
+          <button class="yq-iconbtn" @click="$router.push('/')" title="返回首页">
+            <el-icon><ArrowLeft /></el-icon>
+          </button>
+          <h1 class="yq-page__title">搜索</h1>
         </div>
-      </el-header>
+        <div class="yq-page__user">
+          <button v-if="!userStore.isLoggedIn" class="yq-btn" @click="$router.push('/login')">
+            登录
+          </button>
+          <span v-else class="yq-page__user-name">
+            {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
+          </span>
+        </div>
+      </div>
+    </header>
 
-      <el-main>
-        <div class="search-container">
-          <!-- 搜索框 -->
-          <div class="search-box">
-            <el-input
-              v-model="keyword"
-              placeholder="搜索文章标题、摘要或内容..."
-              size="large"
-              clearable
-              @keyup.enter="handleSearch"
-              @clear="handleClear"
-              class="search-input"
-            >
-              <template #prefix>
-                <el-icon><Search /></el-icon>
-              </template>
-              <template #append>
-                <el-button type="primary" @click="handleSearch" :loading="loading">
-                  搜索
-                </el-button>
-              </template>
-            </el-input>
+    <main class="yq-page__main">
+      <!-- 大搜索框 -->
+      <section class="yq-search-hero">
+        <div class="yq-search-bar">
+          <el-icon class="yq-search-bar__icon"><Search /></el-icon>
+          <input
+            v-model="keyword"
+            type="text"
+            class="yq-search-bar__input"
+            placeholder="搜索文章标题、摘要或内容"
+            @keyup.enter="handleSearch"
+          />
+          <button
+            v-if="keyword"
+            class="yq-search-bar__clear"
+            @click="handleClear"
+            title="清除"
+          >
+            <el-icon><Close /></el-icon>
+          </button>
+          <button class="yq-btn yq-btn--primary yq-search-bar__btn" @click="handleSearch">
+            搜索
+          </button>
+        </div>
 
-            <!-- 搜索过滤条件 -->
-            <div class="search-filters">
-              <el-select
-                v-model="selectedCategory"
-                placeholder="全部分类"
-                clearable
-                style="width: 150px"
-                @change="handleSearch"
-              >
-                <el-option
-                  v-for="cat in categories"
-                  :key="cat.id"
-                  :label="cat.name"
-                  :value="cat.id"
-                />
-              </el-select>
+        <div class="yq-search-filters">
+          <el-select
+            v-model="selectedCategory"
+            placeholder="所有分类"
+            clearable
+            class="yq-search-filters__item"
+            @change="handleSearch"
+          >
+            <el-option
+              v-for="cat in categories"
+              :key="cat.id"
+              :label="cat.name"
+              :value="cat.id"
+            />
+          </el-select>
+          <el-select
+            v-model="sortBy"
+            class="yq-search-filters__item"
+            @change="handleSearch"
+          >
+            <el-option label="最新发布" value="createTime" />
+            <el-option label="最多阅读" value="viewCount" />
+            <el-option label="最多喜欢" value="likeCount" />
+          </el-select>
+        </div>
+      </section>
 
-              <el-select
-                v-model="sortBy"
-                style="width: 140px"
-                @change="handleSearch"
-              >
-                <el-option label="最新发布" value="createTime" />
-                <el-option label="最多浏览" value="viewCount" />
-                <el-option label="最多点赞" value="likeCount" />
-              </el-select>
+      <!-- 搜索状态提示 -->
+      <div v-if="hasSearched" class="yq-search-stats">
+        <template v-if="total > 0">
+          找到 <strong>{{ total }}</strong> 篇相关文章
+          <span v-if="keyword">， 关键词「{{ keyword }}」</span>
+        </template>
+        <template v-else>未找到相关文章，换个关键词试试</template>
+      </div>
+
+      <!-- 热门标签 -->
+      <section v-if="!hasSearched && tags.length" class="yq-tags-cloud">
+        <div class="yq-tags-cloud__title">
+          <el-icon><CollectionTag /></el-icon>
+          <span>热门标签</span>
+        </div>
+        <div class="yq-tags-cloud__list">
+          <button
+            v-for="tag in tags"
+            :key="tag.id"
+            class="yq-tag-pill"
+            :class="{ 'is-active': selectedTag === tag.id }"
+            @click="searchByTag(tag)"
+          >
+            #{{ tag.name }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 结果列表 -->
+      <section class="yq-articles" v-if="hasSearched && (loading || articles.length)" v-loading="loading">
+        <article
+          v-for="article in articles"
+          :key="article.id"
+          class="yq-article-row"
+          @click="goToArticle(article.id)"
+        >
+          <div
+            v-if="article.coverImage"
+            class="yq-article-row__cover"
+            :style="{ backgroundImage: `url(${article.coverImage})` }"
+          ></div>
+          <div class="yq-article-row__main">
+            <div class="yq-article-row__meta-top">
+              <span v-if="article.categoryName" class="yq-article-row__cat">
+                {{ article.categoryName }}
+              </span>
             </div>
-          </div>
-
-          <!-- 搜索结果统计 -->
-          <div class="search-stats" v-if="hasSearched">
-            <span v-if="total > 0">
-              找到 <strong>{{ total }}</strong> 篇相关文章
-              <span v-if="keyword"> 关键词：<el-tag size="small">{{ keyword }}</el-tag></span>
-            </span>
-            <span v-else class="no-result-hint">未找到相关文章</span>
-          </div>
-
-          <!-- 热门标签（未搜索时显示） -->
-          <div class="hot-tags" v-if="!hasSearched && tags.length > 0">
-            <div class="section-title">
-              <el-icon><CollectionTag /></el-icon>
-              热门标签
-            </div>
-            <div class="tag-cloud">
-              <el-tag
-                v-for="tag in tags"
+            <h2 class="yq-article-row__title" v-html="highlightKeyword(article.title)"></h2>
+            <p class="yq-article-row__summary" v-html="highlightKeyword(article.summary || '')"></p>
+            <div class="yq-article-row__meta-bottom">
+              <span>{{ formatDate(article.createTime) }}</span>
+              <span><el-icon><View /></el-icon>{{ article.viewCount || 0 }}</span>
+              <span><el-icon><Star /></el-icon>{{ article.likeCount || 0 }}</span>
+              <span
+                v-for="tag in (article.tags || [])"
                 :key="tag.id"
-                class="tag-item"
-                :type="selectedTag === tag.id ? 'primary' : 'info'"
-                :effect="selectedTag === tag.id ? 'dark' : 'plain'"
-                @click="searchByTag(tag)"
-                style="cursor: pointer; margin: 4px;"
+                class="yq-article-row__tag"
               >
-                {{ tag.name }}
-              </el-tag>
+                #{{ tag.name }}
+              </span>
             </div>
           </div>
+        </article>
 
-          <!-- 搜索结果列表 -->
-          <div v-loading="loading" class="result-list">
-            <div
-              v-for="article in articles"
-              :key="article.id"
-              class="result-card"
-              @click="goToArticle(article.id)"
-            >
-              <div class="result-cover" v-if="article.coverImage">
-                <img :src="article.coverImage" :alt="article.title" />
-              </div>
-              <div class="result-info">
-                <h3 class="result-title" v-html="highlightKeyword(article.title)"></h3>
-                <p class="result-summary" v-html="highlightKeyword(article.summary || '暂无摘要')"></p>
-                <div class="result-meta">
-                  <span class="meta-item">
-                    <el-icon><Calendar /></el-icon>
-                    {{ formatDate(article.createTime) }}
-                  </span>
-                  <span class="meta-item">
-                    <el-icon><View /></el-icon>
-                    {{ article.viewCount || 0 }}
-                  </span>
-                  <span class="meta-item">
-                    <el-icon><Star /></el-icon>
-                    {{ article.likeCount || 0 }}
-                  </span>
-                  <el-tag v-if="article.categoryName" size="small" type="info">
-                    {{ article.categoryName }}
-                  </el-tag>
-                  <el-tag
-                    v-for="tag in (article.tags || [])"
-                    :key="tag.id"
-                    size="small"
-                    style="margin-left: 4px;"
-                  >
-                    {{ tag.name }}
-                  </el-tag>
-                </div>
-              </div>
-            </div>
-
-            <el-empty
-              v-if="!loading && hasSearched && articles.length === 0"
-              description="没有找到相关文章"
-            >
-              <el-button @click="handleClear">清除搜索条件</el-button>
-            </el-empty>
-          </div>
-
-          <!-- 分页 -->
+        <div v-if="total > pageSize" class="yq-pagination">
           <el-pagination
-            v-if="total > pageSize"
             v-model:current-page="currentPage"
             v-model:page-size="pageSize"
             :total="total"
             layout="prev, pager, next"
+            background
             @current-change="doSearch"
-            class="pagination"
           />
         </div>
-      </el-main>
-    </el-container>
+      </section>
+
+      <div v-if="hasSearched && !loading && !articles.length" class="yq-empty">
+        <p>未找到相关文章</p>
+        <button class="yq-btn" @click="handleClear">清除搜索条件</button>
+      </div>
+    </main>
   </div>
 </template>
 
@@ -175,7 +163,7 @@ import { getArticles } from '../api/article'
 import { getCategories } from '../api/category'
 import { getTags } from '../api/tag'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Search, Calendar, View, Star, CollectionTag } from '@element-plus/icons-vue'
+import { ArrowLeft, Search, View, Star, CollectionTag, Close } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -209,19 +197,13 @@ const doSearch = async () => {
       status: 2,
       sortBy: sortBy.value
     }
-    if (keyword.value.trim()) {
-      params.keyword = keyword.value.trim()
-    }
-    if (selectedCategory.value) {
-      params.categoryId = selectedCategory.value
-    }
-    if (selectedTag.value) {
-      params.tagId = selectedTag.value
-    }
+    if (keyword.value.trim()) params.keyword = keyword.value.trim()
+    if (selectedCategory.value) params.categoryId = selectedCategory.value
+    if (selectedTag.value) params.tagId = selectedTag.value
 
     const res = await getArticles(params)
-    articles.value = res.data.records || []
-    total.value = res.data.total || 0
+    articles.value = res.data?.records || []
+    total.value = res.data?.total || 0
   } catch (error) {
     ElMessage.error('搜索失败')
   } finally {
@@ -254,7 +236,7 @@ const highlightKeyword = (text) => {
   if (!keyword.value || !text) return text
   const escaped = keyword.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const regex = new RegExp(`(${escaped})`, 'gi')
-  return text.replace(regex, '<mark class="highlight">$1</mark>')
+  return text.replace(regex, '<mark class="yq-mark">$1</mark>')
 }
 
 const formatDate = (date) => {
@@ -265,12 +247,11 @@ const formatDate = (date) => {
   const days = Math.floor(diff / (1000 * 60 * 60 * 24))
   if (days === 0) return '今天'
   if (days === 1) return '昨天'
-  if (days < 7) return `${days}天前`
+  if (days < 7) return `${days} 天前`
   return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 }
 
 onMounted(async () => {
-  // 从路由参数获取初始关键词
   if (route.query.q) {
     keyword.value = route.query.q
     handleSearch()
@@ -286,201 +267,362 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.search-page {
+.yq-page {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--yq-bg-canvas);
+  font-family: var(--yq-font-sans);
+  color: var(--yq-text-primary);
 }
 
-.page-header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  padding: 0;
-  height: 64px;
+.yq-page__header {
+  background: var(--yq-bg-page);
+  border-bottom: 1px solid var(--yq-border-soft);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 30;
 }
 
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 100%;
-  max-width: 1200px;
+.yq-page__header-inner {
+  max-width: var(--yq-page-max);
   margin: 0 auto;
   padding: 0 24px;
-}
-
-.header-left {
+  height: var(--yq-header-height);
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.header-left h1 {
+.yq-page__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.yq-page__title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: #606266;
-}
-
-.search-container {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 40px 24px;
-}
-
-.search-box {
-  margin-bottom: 24px;
-}
-
-.search-input {
-  margin-bottom: 16px;
-}
-
-.search-filters {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.search-stats {
-  margin-bottom: 20px;
-  font-size: 14px;
-  color: #606266;
-  padding: 12px 16px;
-  background: white;
-  border-radius: 8px;
-  border-left: 4px solid #409eff;
-}
-
-.no-result-hint {
-  color: #909399;
-}
-
-.hot-tags {
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
-  color: #303133;
-  margin-bottom: 16px;
+  color: var(--yq-text-title);
+  letter-spacing: var(--yq-tracking-cn);
 }
 
-.tag-cloud {
+.yq-page__user-name {
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-secondary);
+}
+
+.yq-iconbtn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: var(--yq-radius-md);
+  color: var(--yq-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+.yq-iconbtn:hover {
+  background: var(--yq-fill-hover);
+  color: var(--yq-text-primary);
+}
+
+.yq-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--yq-border-soft);
+  background: var(--yq-bg-page);
+  color: var(--yq-text-primary);
+  border-radius: var(--yq-radius-md);
+  font-size: var(--yq-fs-sm);
+  cursor: pointer;
+  letter-spacing: var(--yq-tracking-cn);
+  transition: all 0.15s ease;
+}
+.yq-btn:hover {
+  background: var(--yq-fill-hover);
+}
+.yq-btn--primary {
+  background: var(--yq-brand);
+  color: #fff;
+  border-color: var(--yq-brand);
+}
+.yq-btn--primary:hover {
+  background: var(--yq-brand-hover);
+  border-color: var(--yq-brand-hover);
+}
+
+.yq-page__main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+/* 大搜索框 */
+.yq-search-hero {
+  margin-bottom: 24px;
+}
+
+.yq-search-bar {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  background: var(--yq-bg-page);
+  border: 1px solid var(--yq-border-soft);
+  border-radius: var(--yq-radius-md);
+  padding: 0 8px 0 14px;
+  gap: 8px;
+  transition: border-color 0.15s ease;
+}
+.yq-search-bar:focus-within {
+  border-color: var(--yq-brand);
+  box-shadow: 0 0 0 3px var(--yq-brand-soft);
+}
+
+.yq-search-bar__icon {
+  color: var(--yq-text-tertiary);
+  font-size: 18px;
+}
+
+.yq-search-bar__input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  height: 100%;
+  font-size: var(--yq-fs-md);
+  font-family: inherit;
+  color: var(--yq-text-primary);
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-search-bar__clear {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: var(--yq-radius-sm);
+  color: var(--yq-text-tertiary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.yq-search-bar__clear:hover {
+  background: var(--yq-fill-hover);
+  color: var(--yq-text-primary);
+}
+
+.yq-search-bar__btn {
+  height: 36px;
+  margin-left: 4px;
+}
+
+.yq-search-filters {
   display: flex;
   flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.yq-search-filters__item {
+  width: 160px;
 }
 
-.result-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+/* 状态提示 */
+.yq-search-stats {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--yq-brand-soft);
+  border-radius: var(--yq-radius-md);
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-primary);
+  letter-spacing: var(--yq-tracking-cn);
+}
+.yq-search-stats strong {
+  color: var(--yq-brand);
+  font-weight: 600;
 }
 
-.result-card {
+/* 热门标签 */
+.yq-tags-cloud {
+  background: var(--yq-bg-page);
+  border: 1px solid var(--yq-border-soft);
+  border-radius: var(--yq-radius-md);
+  padding: 20px 24px;
+  margin-bottom: 24px;
+}
+
+.yq-tags-cloud__title {
   display: flex;
-  gap: 16px;
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--yq-fs-md);
+  font-weight: 600;
+  color: var(--yq-text-title);
+  letter-spacing: var(--yq-tracking-cn);
+  margin-bottom: 14px;
+}
+
+.yq-tags-cloud__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.yq-tag-pill {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--yq-border-soft);
+  background: var(--yq-bg-canvas);
+  color: var(--yq-text-secondary);
+  border-radius: 999px;
+  font-size: var(--yq-fs-sm);
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid #f0f0f0;
+  letter-spacing: var(--yq-tracking-cn);
+  transition: all 0.15s ease;
+}
+.yq-tag-pill:hover {
+  border-color: var(--yq-brand);
+  color: var(--yq-brand);
+  background: var(--yq-bg-page);
+}
+.yq-tag-pill.is-active {
+  background: var(--yq-brand);
+  color: #fff;
+  border-color: var(--yq-brand);
 }
 
-.result-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  border-color: #409eff;
-}
-
-.result-cover {
-  width: 120px;
-  height: 80px;
-  flex-shrink: 0;
-  border-radius: 8px;
+/* 列表 */
+.yq-articles {
+  background: var(--yq-bg-page);
+  border: 1px solid var(--yq-border-soft);
+  border-radius: var(--yq-radius-md);
   overflow: hidden;
 }
 
-.result-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.yq-article-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--yq-border-soft);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.yq-article-row:last-child {
+  border-bottom: none;
+}
+.yq-article-row:hover {
+  background: var(--yq-fill-hover);
 }
 
-.result-info {
+.yq-article-row__cover {
+  width: 96px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: var(--yq-radius-md);
+  background-size: cover;
+  background-position: center;
+  background-color: var(--yq-bg-canvas);
+}
+
+.yq-article-row__main {
   flex: 1;
   min-width: 0;
 }
 
-.result-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
+.yq-article-row__meta-top {
+  margin-bottom: 4px;
 }
 
-.result-summary {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: #909399;
+.yq-article-row__cat {
+  font-size: var(--yq-fs-xs);
+  color: var(--yq-text-tertiary);
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-article-row__title {
+  margin: 0 0 6px;
+  font-size: var(--yq-fs-md);
+  font-weight: 600;
+  color: var(--yq-text-title);
+  line-height: 1.5;
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-article-row__summary {
+  margin: 0 0 8px;
+  font-size: var(--yq-fs-sm);
+  line-height: 1.6;
+  color: var(--yq-text-secondary);
+  letter-spacing: var(--yq-tracking-cn);
+  overflow: hidden;
+  text-overflow: ellipsis;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.result-meta {
+.yq-article-row__meta-bottom {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  font-size: var(--yq-fs-xs);
+  color: var(--yq-text-tertiary);
+  letter-spacing: var(--yq-tracking-cn);
 }
-
-.meta-item {
-  display: flex;
+.yq-article-row__meta-bottom > span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  color: #909399;
 }
 
-.pagination {
-  margin-top: 32px;
-  display: flex;
-  justify-content: center;
+.yq-article-row__tag {
+  color: var(--yq-brand);
+  background: var(--yq-brand-soft);
+  padding: 2px 8px;
+  border-radius: var(--yq-radius-sm);
 }
 
-:deep(.highlight) {
-  background: #fff3cd;
-  color: #856404;
+/* 高亮 */
+:deep(.yq-mark) {
+  background: rgba(255, 153, 0, 0.18);
+  color: #b06e00;
   padding: 0 2px;
   border-radius: 2px;
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.yq-empty {
+  padding: 80px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--yq-text-tertiary);
+}
+.yq-empty p {
+  margin: 0;
+  font-size: var(--yq-fs-md);
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  border-top: 1px solid var(--yq-border-soft);
+}
+
+@media (max-width: 768px) {
+  .yq-page__main { padding: 16px; }
+  .yq-search-filters__item { width: 100%; }
+  .yq-article-row { padding: 16px; flex-direction: column; }
+  .yq-article-row__cover { width: 100%; height: 140px; }
 }
 </style>

@@ -1,97 +1,82 @@
 <template>
-  <div class="my-favorites">
-    <el-container>
-      <el-header class="page-header">
-        <div class="header-content">
-          <div class="header-left">
-            <el-button :icon="ArrowLeft" @click="$router.push('/')" circle />
-            <h1>我的收藏</h1>
-          </div>
-          <div class="header-right">
-            <span class="user-info" v-if="userStore.userInfo">
-              <el-avatar :size="32">
-                {{ (userStore.userInfo?.nickname || userStore.userInfo?.username || 'U').charAt(0).toUpperCase() }}
-              </el-avatar>
-              {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
-            </span>
-          </div>
+  <div class="yq-page">
+    <header class="yq-page__header">
+      <div class="yq-page__header-inner">
+        <div class="yq-page__title-wrap">
+          <button class="yq-iconbtn" @click="$router.push('/')" title="返回首页">
+            <el-icon><ArrowLeft /></el-icon>
+          </button>
+          <h1 class="yq-page__title">我的收藏</h1>
+          <span class="yq-page__count" v-if="total">共 {{ total }} 篇</span>
         </div>
-      </el-header>
+        <div class="yq-page__user" v-if="userStore.userInfo">
+          <span class="yq-page__user-name">
+            {{ userStore.userInfo?.nickname || userStore.userInfo?.username }}
+          </span>
+        </div>
+      </div>
+    </header>
 
-      <el-main>
-        <div class="favorites-container">
-          <div class="page-title-bar">
-            <div class="title-info">
-              <el-icon class="title-icon"><Star /></el-icon>
-              <span>收藏的文章</span>
-              <el-tag type="info" size="small" style="margin-left: 8px;">共 {{ total }} 篇</el-tag>
+    <main class="yq-page__main">
+      <section class="yq-articles" v-loading="loading">
+        <div v-if="!loading && !articles.length" class="yq-empty">
+          <p>还没有收藏任何文章</p>
+          <button class="yq-btn yq-btn--primary" @click="$router.push('/')">
+            去发现文章
+          </button>
+        </div>
+
+        <article
+          v-for="article in articles"
+          :key="article.id"
+          class="yq-article-row"
+          @click="goToArticle(article.id)"
+        >
+          <div
+            v-if="article.coverImage"
+            class="yq-article-row__cover"
+            :style="{ backgroundImage: `url(${article.coverImage})` }"
+          ></div>
+          <div class="yq-article-row__main">
+            <div class="yq-article-row__meta-top">
+              <span v-if="article.categoryName" class="yq-article-row__cat">
+                {{ article.categoryName }}
+              </span>
+            </div>
+            <h2 class="yq-article-row__title">{{ article.title }}</h2>
+            <p v-if="article.summary" class="yq-article-row__summary">
+              {{ article.summary }}
+            </p>
+            <div class="yq-article-row__meta-bottom">
+              <span>{{ formatDate(article.createTime) }}</span>
+              <span><el-icon><View /></el-icon>{{ article.viewCount || 0 }} 阅读</span>
+              <span><el-icon><Star /></el-icon>{{ article.likeCount || 0 }} 喜欢</span>
             </div>
           </div>
-
-          <div v-loading="loading" class="article-list">
-            <div
-              v-for="article in articles"
-              :key="article.id"
-              class="article-card"
-              @click="goToArticle(article.id)"
+          <div class="yq-article-row__ops" @click.stop>
+            <button
+              class="yq-iconbtn yq-iconbtn--danger"
+              :disabled="removingId === article.id"
+              title="取消收藏"
+              @click="removeFavorite(article.id)"
             >
-              <div class="article-cover" v-if="article.coverImage">
-                <img :src="article.coverImage" :alt="article.title" />
-              </div>
-              <div class="article-info">
-                <h3 class="article-title">{{ article.title }}</h3>
-                <p class="article-summary">{{ article.summary || '暂无摘要' }}</p>
-                <div class="article-meta">
-                  <span class="meta-item">
-                    <el-icon><Calendar /></el-icon>
-                    {{ formatDate(article.createTime) }}
-                  </span>
-                  <span class="meta-item">
-                    <el-icon><View /></el-icon>
-                    {{ article.viewCount || 0 }} 浏览
-                  </span>
-                  <span class="meta-item">
-                    <el-icon><Star /></el-icon>
-                    {{ article.likeCount || 0 }} 点赞
-                  </span>
-                  <el-tag v-if="article.categoryName" size="small" type="info">
-                    {{ article.categoryName }}
-                  </el-tag>
-                </div>
-              </div>
-              <div class="article-actions">
-                <el-button
-                  type="danger"
-                  size="small"
-                  :icon="Delete"
-                  @click.stop="removeFavorite(article.id)"
-                  :loading="removingId === article.id"
-                >
-                  取消收藏
-                </el-button>
-              </div>
-            </div>
-
-            <el-empty
-              v-if="!loading && articles.length === 0"
-              description="暂无收藏文章"
-            >
-              <el-button type="primary" @click="$router.push('/')">去发现文章</el-button>
-            </el-empty>
+              <el-icon><Delete /></el-icon>
+            </button>
           </div>
+        </article>
 
+        <div v-if="total > pageSize" class="yq-pagination">
           <el-pagination
-            v-if="total > pageSize"
             v-model:current-page="currentPage"
             v-model:page-size="pageSize"
             :total="total"
             layout="prev, pager, next"
+            background
             @current-change="loadFavorites"
-            class="pagination"
           />
         </div>
-      </el-main>
-    </el-container>
+      </section>
+    </main>
   </div>
 </template>
 
@@ -101,7 +86,7 @@ import { useRouter } from 'vue-router'
 import { useUserStore } from '../store/user'
 import { getMyFavorites, toggleFavorite } from '../api/article'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Star, Calendar, View, Delete } from '@element-plus/icons-vue'
+import { ArrowLeft, Star, View, Delete } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -120,8 +105,8 @@ const loadFavorites = async () => {
       current: currentPage.value,
       size: pageSize.value
     })
-    articles.value = res.data.records || []
-    total.value = res.data.total || 0
+    articles.value = res.data?.records || []
+    total.value = res.data?.total || 0
   } catch (error) {
     ElMessage.error('加载收藏失败')
   } finally {
@@ -145,9 +130,7 @@ const removeFavorite = async (articleId) => {
     ElMessage.success('已取消收藏')
     await loadFavorites()
   } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error('操作失败')
-    }
+    if (error !== 'cancel') ElMessage.error('操作失败')
   } finally {
     removingId.value = null
   }
@@ -165,170 +148,230 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.my-favorites {
+.yq-page {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--yq-bg-canvas);
+  font-family: var(--yq-font-sans);
+  color: var(--yq-text-primary);
 }
 
-.page-header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  padding: 0;
-  height: 64px;
+.yq-page__header {
+  background: var(--yq-bg-page);
+  border-bottom: 1px solid var(--yq-border-soft);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 30;
 }
 
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 100%;
-  max-width: 1200px;
+.yq-page__header-inner {
+  max-width: var(--yq-page-max);
   margin: 0 auto;
   padding: 0 24px;
-}
-
-.header-left {
+  height: var(--yq-header-height);
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.header-left h1 {
+.yq-page__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.yq-page__title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: #1a1a2e;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: #606266;
-}
-
-.favorites-container {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 32px 24px;
-}
-
-.page-title-bar {
-  display: flex;
-  align-items: center;
-  margin-bottom: 24px;
-}
-
-.title-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 18px;
   font-weight: 600;
-  color: #303133;
+  color: var(--yq-text-title);
+  letter-spacing: var(--yq-tracking-cn);
 }
 
-.title-icon {
-  color: #e6a23c;
-  font-size: 20px;
+.yq-page__count {
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-tertiary);
+  letter-spacing: var(--yq-tracking-cn);
 }
 
-.article-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.yq-page__user-name {
+  font-size: var(--yq-fs-sm);
+  color: var(--yq-text-secondary);
 }
 
-.article-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: white;
-  border-radius: 12px;
-  padding: 20px;
+.yq-iconbtn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: var(--yq-radius-md);
+  color: var(--yq-text-secondary);
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid #f0f0f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+.yq-iconbtn:hover {
+  background: var(--yq-fill-hover);
+  color: var(--yq-text-primary);
+}
+.yq-iconbtn--danger:hover {
+  background: rgba(245, 63, 63, 0.08);
+  color: var(--yq-danger);
+}
+.yq-iconbtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.article-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  border-color: #409eff;
+.yq-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--yq-border-soft);
+  background: var(--yq-bg-page);
+  color: var(--yq-text-primary);
+  border-radius: var(--yq-radius-md);
+  font-size: var(--yq-fs-sm);
+  cursor: pointer;
+  letter-spacing: var(--yq-tracking-cn);
+  transition: all 0.15s ease;
+}
+.yq-btn--primary {
+  background: var(--yq-brand);
+  color: #fff;
+  border-color: var(--yq-brand);
+}
+.yq-btn--primary:hover {
+  background: var(--yq-brand-hover);
+  border-color: var(--yq-brand-hover);
 }
 
-.article-cover {
-  width: 120px;
-  height: 80px;
-  flex-shrink: 0;
-  border-radius: 8px;
+.yq-page__main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.yq-articles {
+  background: var(--yq-bg-page);
+  border: 1px solid var(--yq-border-soft);
+  border-radius: var(--yq-radius-md);
   overflow: hidden;
 }
 
-.article-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.yq-article-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--yq-border-soft);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.yq-article-row:last-child {
+  border-bottom: none;
+}
+.yq-article-row:hover {
+  background: var(--yq-fill-hover);
 }
 
-.article-info {
+.yq-article-row__cover {
+  width: 96px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: var(--yq-radius-md);
+  background-size: cover;
+  background-position: center;
+  background-color: var(--yq-bg-canvas);
+}
+
+.yq-article-row__main {
   flex: 1;
   min-width: 0;
 }
 
-.article-title {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #303133;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.yq-article-row__meta-top {
+  margin-bottom: 4px;
 }
 
-.article-summary {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: #909399;
+.yq-article-row__cat {
+  font-size: var(--yq-fs-xs);
+  color: var(--yq-text-tertiary);
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-article-row__title {
+  margin: 0 0 6px;
+  font-size: var(--yq-fs-md);
+  font-weight: 600;
+  color: var(--yq-text-title);
+  line-height: 1.5;
+  letter-spacing: var(--yq-tracking-cn);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.yq-article-row__summary {
+  margin: 0 0 8px;
+  font-size: var(--yq-fs-sm);
+  line-height: 1.6;
+  color: var(--yq-text-secondary);
+  letter-spacing: var(--yq-tracking-cn);
+  overflow: hidden;
+  text-overflow: ellipsis;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.article-meta {
+.yq-article-row__meta-bottom {
   display: flex;
   align-items: center;
   gap: 16px;
-  flex-wrap: wrap;
+  font-size: var(--yq-fs-xs);
+  color: var(--yq-text-tertiary);
+  letter-spacing: var(--yq-tracking-cn);
 }
-
-.meta-item {
-  display: flex;
+.yq-article-row__meta-bottom span {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  color: #909399;
 }
 
-.article-actions {
+.yq-article-row__ops {
   flex-shrink: 0;
 }
 
-.pagination {
-  margin-top: 32px;
+.yq-empty {
+  padding: 80px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--yq-text-tertiary);
+}
+.yq-empty p {
+  margin: 0;
+  font-size: var(--yq-fs-md);
+  letter-spacing: var(--yq-tracking-cn);
+}
+
+.yq-pagination {
   display: flex;
   justify-content: center;
+  padding: 20px;
+  border-top: 1px solid var(--yq-border-soft);
+}
+
+@media (max-width: 768px) {
+  .yq-page__main { padding: 16px; }
+  .yq-article-row { padding: 16px; flex-direction: column; }
+  .yq-article-row__cover { width: 100%; height: 140px; }
 }
 </style>
